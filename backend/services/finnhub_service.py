@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import random
+import time as clock
 from datetime import UTC, date, datetime, time
 from typing import Any
 
@@ -24,6 +25,17 @@ class FinnhubService:
         self._client = client
         self._owns_client = client is None
         self._semaphore = asyncio.Semaphore(settings.finnhub_max_concurrency)
+        self._statement_lock = asyncio.Lock()
+        self._next_statement_at = 0.0
+
+    async def _pace_statement_request(self) -> None:
+        """Wait for this client's next statement request slot and reserve it for this call."""
+        # Shared by all statement requests and retries on this process's singleton client.
+        async with self._statement_lock:
+            await asyncio.sleep(max(0.0, self._next_statement_at - clock.monotonic()))
+            self._next_statement_at = (
+                clock.monotonic() + 60 / settings.financial_statement_requests_per_minute
+            )
 
     async def _http_client(self) -> httpx.AsyncClient:
         if self._client is None:
@@ -35,6 +47,7 @@ class FinnhubService:
         return self._client
 
     async def close(self) -> None:
+        """Close a client created here and leave a caller-supplied client open."""
         if self._client is not None and self._owns_client:
             await self._client.aclose()
             self._client = None
@@ -47,6 +60,11 @@ class FinnhubService:
         cache_ttl: int | None = None,
         **params: Any,
     ) -> Any:
+        """Return Finnhub JSON for an endpoint and its query parameters.
+
+        Use a key unique to the full query to reuse a cached response.
+        After retries, rate limits raise RateLimitError and network failures raise ProviderError.
+        """
         if cache_key:
             cached = await self.cache.get(cache_key)
             if cached is not None:
@@ -64,6 +82,8 @@ class FinnhubService:
         for attempt in range(settings.finnhub_max_retries + 1):
             try:
                 async with self._semaphore:
+                    if endpoint == "/stock/financials-reported":
+                        await self._pace_statement_request()
                     response = await client.get(endpoint, params=request_params)
 
                 if response.status_code == 429:
@@ -111,6 +131,7 @@ class FinnhubService:
         ) from None
 
     async def get_quote(self, ticker: str) -> dict[str, Any]:
+        """Return the ticker's quote or raise a 404 error for a missing or zero price."""
         ticker = normalize_ticker(ticker)
         data = await self.request(
             "/quote",
@@ -127,6 +148,7 @@ class FinnhubService:
         return data
 
     async def get_stock_metrics(self, ticker: str) -> dict[str, Any]:
+        """Return Finnhub's full metrics response for a validated ticker."""
         ticker = normalize_ticker(ticker)
         return await self.request(
             "/stock/metric",
@@ -135,7 +157,27 @@ class FinnhubService:
             cache_key=f"metrics:{ticker}",
         )
 
+    async def get_financials_reported(self, ticker: str) -> dict[str, Any]:
+        """Fetch annual statements for a ticker, using a one-day cache.
+
+        An empty data list is valid. If data is missing or is not a list, raise ProviderError.
+        """
+        ticker = normalize_ticker(ticker)
+        data = await self.request(
+            "/stock/financials-reported", symbol=ticker, freq="annual",
+            cache_key=f"financials-reported:annual:{ticker}", cache_ttl=86400,
+        )
+        if not isinstance(data, dict) or not isinstance(data.get("data"), list):
+            raise ProviderError(
+                "invalid_financial_response", "Invalid financial statement response", 502
+            )
+        return data
+
     async def get_clean_metrics(self, ticker: str) -> dict[str, Any]:
+        """Map Finnhub metrics to Aether's field names and include the normalized ticker.
+
+        Missing fields stay None. Reported zeros and units are preserved.
+        """
         ticker = normalize_ticker(ticker)
         data = await self.get_stock_metrics(ticker)
         metrics = data.get("metric", {}) if isinstance(data, dict) else {}
@@ -153,6 +195,7 @@ class FinnhubService:
         }
 
     async def get_company_profile(self, ticker: str) -> dict[str, Any]:
+        """Return the ticker's raw company profile and cache it for one day."""
         ticker = normalize_ticker(ticker)
         return await self.request(
             "/stock/profile2",
@@ -162,6 +205,7 @@ class FinnhubService:
         )
 
     async def get_symbols(self, exchange: str = "US") -> list[dict[str, Any]]:
+        """Return exchange listings or an empty list if the response is not a list."""
         data = await self.request(
             "/stock/symbol",
             exchange=exchange,
@@ -176,6 +220,7 @@ class FinnhubService:
         start_date: date,
         end_date: date,
     ) -> dict[str, Any]:
+        """Fetch daily candles for the ticker, including both dates as full UTC days."""
         ticker = normalize_ticker(ticker)
         start_timestamp = int(datetime.combine(start_date, time.min, tzinfo=UTC).timestamp())
         end_timestamp = int(datetime.combine(end_date, time.max, tzinfo=UTC).timestamp())

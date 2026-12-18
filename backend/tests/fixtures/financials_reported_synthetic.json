@@ -1,0 +1,41 @@
+{
+  "_fixture": "Synthetic adapter example, not a captured Finnhub response or investment evidence.",
+  "symbol": "TEST",
+  "data": [
+    {
+      "form": "10-K",
+      "startDate": "2025-01-01 00:00:00",
+      "endDate": "2025-12-31 00:00:00",
+      "filedDate": "2026-02-15 00:00:00",
+      "accessNumber": "synthetic-current",
+      "report": {
+        "bs": [
+          {"concept": "us-gaap_AssetsCurrent", "unit": "USD", "value": 200},
+          {"concept": "us-gaap_LiabilitiesCurrent", "unit": "USD", "value": 100}
+        ],
+        "ic": [
+          {"concept": "us-gaap_OperatingIncomeLoss", "unit": "USD", "value": 20},
+          {"concept": "us-gaap_RevenueFromContractWithCustomerExcludingAssessedTax", "unit": "USD", "value": 100}
+        ],
+        "cf": [
+          {"concept": "us-gaap_NetCashProvidedByUsedInOperatingActivities", "unit": "USD", "value": 50},
+          {"concept": "us-gaap_PaymentsToAcquirePropertyPlantAndEquipment", "unit": "USD", "value": 10},
+          {"concept": "us-gaap_PaymentsOfDividends", "unit": "USD", "value": 5}
+        ]
+      }
+    },
+    {
+      "form": "10-K",
+      "startDate": "2024-01-01 00:00:00",
+      "endDate": "2024-12-31 00:00:00",
+      "filedDate": "2025-02-15 00:00:00",
+      "accessNumber": "synthetic-prior",
+      "report": {
+        "cf": [
+          {"concept": "us-gaap_NetCashProvidedByUsedInOperatingActivities", "unit": "USD", "value": 40},
+          {"concept": "us-gaap_PaymentsToAcquirePropertyPlantAndEquipment", "unit": "USD", "value": 10}
+        ]
+      }
+    }
+  ]
+}

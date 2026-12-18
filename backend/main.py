@@ -9,7 +9,7 @@ from backend.database import init_database
 from backend.errors import register_error_handlers
 from backend.logging_config import configure_logging
 from backend.middleware import RateLimitMiddleware, SecurityHeadersMiddleware
-from backend.routes import auth, demo, health, plaid, screener, stocks, watchlist
+from backend.routes import auth, auto_investing, demo, health, plaid, screener, stocks, watchlist
 from backend.services.finnhub_service import finnhub_service
 from backend.services.scoring_service import score_equity
 
@@ -56,6 +56,7 @@ def create_app() -> FastAPI:
     application.include_router(auth.router)
     application.include_router(stocks.router)
     application.include_router(screener.router)
+    application.include_router(auto_investing.router)
     application.include_router(plaid.router)
     application.include_router(watchlist.router)
     application.include_router(demo.router)

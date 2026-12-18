@@ -19,6 +19,7 @@ def _as_list(value: str, default: str) -> list[str]:
 
 
 def _database_url() -> str:
+    """Default to project SQLite and select psycopg for plain PostgreSQL URLs."""
     value = os.getenv(
         "DATABASE_URL",
         f"sqlite:///{(PROJECT_ROOT / 'investment_app.db').as_posix()}",
@@ -45,6 +46,13 @@ class Settings:
     finnhub_max_concurrency: int = int(os.getenv("FINNHUB_MAX_CONCURRENCY", "5"))
     finnhub_max_retries: int = int(os.getenv("FINNHUB_MAX_RETRIES", "3"))
     metrics_cache_ttl_seconds: int = int(os.getenv("METRICS_CACHE_TTL_SECONDS", "900"))
+    auto_investing_max_batch_size: int = int(os.getenv("AUTO_INVESTING_MAX_BATCH_SIZE", "25"))
+    financial_statement_max_age_days: int = int(
+        os.getenv("FINANCIAL_STATEMENT_MAX_AGE_DAYS", "550")
+    )
+    financial_statement_requests_per_minute: int = int(
+        os.getenv("FINANCIAL_STATEMENT_REQUESTS_PER_MINUTE", "30")
+    )
 
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "").strip()
     openai_model: str = os.getenv("OPENAI_MODEL", "gpt-5-mini").strip()
@@ -72,6 +80,16 @@ class Settings:
     )
 
     def validate(self) -> None:
+        """Reject nonpositive scan and statement limits before serving requests.
+
+        Production also checks the signing secret, requires a Plaid key and rejects SQLite.
+        """
+        if min(
+            self.auto_investing_max_batch_size,
+            self.financial_statement_max_age_days,
+            self.financial_statement_requests_per_minute,
+        ) < 1:
+            raise ValueError("Financial screening limits must be positive")
         if self.finnhub_max_concurrency < 1:
             raise ValueError("FINNHUB_MAX_CONCURRENCY must be at least 1")
         if self.max_scan_tickers < 1:
