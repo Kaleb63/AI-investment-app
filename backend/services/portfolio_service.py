@@ -14,6 +14,11 @@ class PortfolioService:
         self.ai = ai
 
     async def _enrich_holding(self, holding: dict[str, Any]) -> dict[str, Any]:
+        """Copy a holding and score it only if it is an equity with a ticker.
+
+        Supplied demo metrics bypass market lookups. If a live lookup fails,
+        the holding stays in the portfolio with missing analysis or sector data.
+        """
         enriched = dict(holding)
         ticker = holding.get("ticker")
         asset_type = str(holding.get("type") or "other").lower()
@@ -54,6 +59,12 @@ class PortfolioService:
         simulated: bool = False,
         include_ai: bool = False,
     ) -> PortfolioSummary:
+        """Return holdings by descending value, allocations and concentration.
+
+        Weights use the sum of positive values as the denominator. A zero
+        total gives zero weights and no effective position count. An AppError
+        from the optional AI explanation leaves the figures intact.
+        """
         enriched = await asyncio.gather(*(self._enrich_holding(holding) for holding in holdings))
         for holding in enriched:
             holding["value"] = float(holding.get("value") or 0)
@@ -79,6 +90,7 @@ class PortfolioService:
                 sector_values[sector] = sector_values.get(sector, 0) + holding["value"]
 
         def allocation(values: dict[str, float]) -> dict[str, float]:
+            """Express each group as a percentage of the full portfolio, even for sectors."""
             return {
                 key: round(value / total_value * 100, 2) if total_value else 0
                 for key, value in sorted(values.items())

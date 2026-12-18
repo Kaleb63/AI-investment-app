@@ -21,6 +21,7 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 
 
 def get_db() -> Generator[Session, None, None]:
+    """Yield a session and close it after the request. Callers must commit their writes."""
     session = SessionLocal()
     try:
         yield session
@@ -29,6 +30,7 @@ def get_db() -> Generator[Session, None, None]:
 
 
 def init_database() -> None:
+    """Create missing tables from the models. Existing tables keep their current schema."""
     from backend import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)

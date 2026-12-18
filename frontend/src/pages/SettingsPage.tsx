@@ -6,6 +6,11 @@ import { api } from '../api/services';
 import { useSession } from '../context/Session';
 import { Badge, Empty, ErrorState, Loading, PageHeader, Panel } from '../components/common/UI';
 import { ConnectPortfolio } from '../components/common/ConnectPortfolio';
+
+/**
+ * Check server reachability in either mode. Load connections only for signed-in
+ * live users. After a removal, refresh connections and discard cached portfolios.
+ */
 export default function SettingsPage() {
   const { demo, setDemo, user, signOut } = useSession();
   const queryClient = useQueryClient();

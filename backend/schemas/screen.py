@@ -35,6 +35,10 @@ class ScreenRequest(ScreeningCriteria):
     @field_validator("tickers")
     @classmethod
     def normalize_tickers(cls, tickers: list[str]) -> list[str]:
+        """Keep the first occurrence of each normalized ticker, in input order.
+
+        Reject empty lists, invalid symbols and too many distinct tickers.
+        """
         if not tickers:
             raise ValueError("at least one ticker is required")
         unique = []
@@ -138,6 +142,11 @@ class AIScreenRequest(BaseModel):
     @field_validator("tickers")
     @classmethod
     def normalize_optional_tickers(cls, tickers: list[str] | None) -> list[str] | None:
+        """Use None to request a scan of the stock universe.
+
+        An explicit list must be nonempty, contain only valid symbols and
+        stay within the scan limit after removing duplicates.
+        """
         if tickers is None:
             return None
         if not tickers:

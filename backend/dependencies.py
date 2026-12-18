@@ -14,6 +14,10 @@ def get_optional_user(
     token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> User | None:
+    """Return None without a token, or the active account for a valid bearer token.
+
+    Invalid tokens and unavailable accounts raise a 401 error even when login is optional.
+    """
     if not token:
         return None
     user_id = decode_access_token(token)
@@ -24,6 +28,7 @@ def get_optional_user(
 
 
 def get_current_user(user: User | None = Depends(get_optional_user)) -> User:
+    """Require an active account for a private route. Guests receive HTTP 401."""
     if user is None:
         raise AppError("authentication_required", "Authentication is required", 401)
     return user

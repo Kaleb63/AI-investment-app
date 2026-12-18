@@ -34,6 +34,7 @@ METRIC_LABELS = {
 
 
 def _number(value: int | float) -> str:
+    """Format a finite number without a trailing .0 and reject booleans or invalid values."""
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise ProviderError("invalid_ai_evidence", "Explanation evidence must be finite", 502)
     return str(int(value)) if value == int(value) else str(value)
@@ -45,6 +46,10 @@ class ExplanationEvidence:
     required_ids: tuple[str, ...]
 
     def render(self, selection: EvidenceSelection) -> str:
+        """Put required facts first, then append selected facts once in the requested order.
+
+        Unknown or repeated IDs in the selection raise ProviderError.
+        """
         ids = selection.evidence_ids
         if len(ids) != len(set(ids)) or any(key not in self.facts for key in ids):
             raise ProviderError(
@@ -57,6 +62,10 @@ class ExplanationEvidence:
 
 
 def stock_evidence(stock: MatchingStock, criteria: ScreeningCriteria) -> ExplanationEvidence:
+    """Turn a scored stock and screening criteria into facts the model can select.
+
+    Every explanation must show scores, weights, coverage and any missing metrics.
+    """
     score = stock.score
     overall = (
         "No overall stock score is available"
@@ -122,6 +131,11 @@ def stock_evidence(stock: MatchingStock, criteria: ScreeningCriteria) -> Explana
 
 
 def portfolio_evidence(evidence: dict[str, Any]) -> ExplanationEvidence:
+    """Build explanation facts from a portfolio analysis and its holdings.
+
+    Always include totals, concentration, allocations and data gaps. Sector percentages
+    use the whole portfolio as their base.
+    """
     def allocation(key: str) -> str:
         values = evidence.get(key, {})
         return "; ".join(f"{name} {_number(value)}%" for name, value in values.items()) or "none"

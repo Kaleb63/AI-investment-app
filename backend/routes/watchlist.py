@@ -15,6 +15,7 @@ from backend.services.screening_service import screening_service
 router = APIRouter(prefix="/watchlist", tags=["watchlist"])
 
 
+# Return the signed-in user's watchlist, newest first. An empty list is valid.
 @router.get(
     "",
     response_model=list[WatchlistResponse],
@@ -33,6 +34,8 @@ def list_watchlist(
     )
 
 
+# Check for a current quote before saving and returning the user's watchlist entry.
+# A duplicate ticker for the same user rolls back the write and returns 409.
 @router.post(
     "",
     response_model=WatchlistResponse,
@@ -56,6 +59,8 @@ async def add_to_watchlist(
     return entry
 
 
+# Trim and uppercase the ticker before removal. Return 404 if it is absent
+# from the signed-in user's watchlist.
 @router.delete("/{ticker}", status_code=204, summary="Remove a watchlist ticker")
 def remove_from_watchlist(
     ticker: str,
@@ -75,6 +80,8 @@ def remove_from_watchlist(
     db.commit()
 
 
+# Screen the user's watchlist with default scoring weights and no extra filters.
+# Return 400 if the watchlist is empty.
 @router.get(
     "/analysis",
     response_model=ScreenResponse,

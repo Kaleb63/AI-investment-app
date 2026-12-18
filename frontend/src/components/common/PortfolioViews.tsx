@@ -4,6 +4,11 @@ import type { Holding, Portfolio } from '../../types/api';
 import { currency, label, number, percent } from '../../utils/format';
 import { Badge, Empty } from './UI';
 const colors = ['#42d8ed', '#548cf5', '#a48ae8', '#79a5b8', '#4d7089'];
+
+/**
+ * Plot the supplied asset or sector percentages. Sector shares use the whole
+ * portfolio, so they can total less than 100%. Only bar widths are clamped.
+ */
 export function Allocation({
   portfolio,
   sectors = false,
@@ -95,6 +100,11 @@ export function Allocation({
     </div>
   );
 }
+
+/**
+ * Keep holdings in the supplied order. Equities with a score object show its
+ * value or N/A. Other rows show "Not analyzed". Compact mode hides columns only.
+ */
 export function HoldingsTable({
   holdings,
   compact = false,

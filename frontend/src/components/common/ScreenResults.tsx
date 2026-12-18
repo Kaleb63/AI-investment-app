@@ -4,6 +4,8 @@ import { ArrowDownUp } from 'lucide-react';
 import type { Criteria, Match, ScreenResult } from '../../types/api';
 import { label, number, percent } from '../../utils/format';
 import { Badge, Empty, Panel } from './UI';
+
+/** List the applied thresholds. Omit unset criteria and keep zero limits visible. */
 export function CriteriaSummary({ criteria }: { criteria: Criteria }) {
   return (
     <div className="criteria-chips">
@@ -17,6 +19,7 @@ export function CriteriaSummary({ criteria }: { criteria: Criteria }) {
     </div>
   );
 }
+/** Sort a copy of the matches by the selected metric, keeping missing values last either way. */
 export function StockResultsTable({ stocks }: { stocks: Match[] }) {
   const [sort, setSort] = useState('score');
   const [ascending, setAscending] = useState(false);
@@ -40,6 +43,7 @@ export function StockResultsTable({ stocks }: { stocks: Match[] }) {
     if (bv == null) return -1;
     return (av - bv) * (ascending ? 1 : -1);
   });
+  /** Reverse the active column. A new column starts highest first except for P/E. */
   function toggle(key: string) {
     if (sort === key) setAscending(!ascending);
     else {
@@ -105,6 +109,11 @@ export function StockResultsTable({ stocks }: { stocks: Match[] }) {
     </div>
   );
 }
+
+/**
+ * Show the server's classifications. The Unavailable tab groups missing data
+ * and errors, while the summary counts each separately. Stored examples omit timing.
+ */
 export function ScreenResults({
   result,
 }: {

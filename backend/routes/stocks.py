@@ -19,6 +19,8 @@ DEMO_SHARES = {"AAPL": 5, "NVDA": 2, "TSLA": 3}
 TickerPath = Annotated[str, Path(), AfterValidator(normalize_ticker)]
 
 
+# Return the quote and current price. For demo tickers, include the example
+# share count and its value at that price.
 @router.get("/stock/{ticker}", summary="Get a current stock quote")
 async def stock_quote(ticker: TickerPath):
     ticker = normalize_ticker(ticker)
@@ -30,11 +32,14 @@ async def stock_quote(ticker: TickerPath):
     return result
 
 
+# Return the ticker's metrics using Aether field names. Missing values remain null.
 @router.get("/metrics/{ticker}", summary="Get normalized financial metrics")
 async def stock_metrics(ticker: TickerPath):
     return await finnhub_service.get_clean_metrics(normalize_ticker(ticker))
 
 
+# Score the ticker and return its metrics and score. Save both in history,
+# attaching the user ID only for signed-in callers.
 @router.get(
     "/analysis/{ticker}",
     response_model=StockAnalysis,
@@ -61,6 +66,8 @@ async def stock_analysis(
     return {"ticker": ticker, "metrics": metrics, "score": score}
 
 
+# Return the ticker's metrics, calculated score and AI explanation together.
+# An explanation error fails this request.
 @router.get("/ai_analysis/{ticker}", summary="Explain deterministic stock analysis")
 async def ai_stock_analysis(ticker: TickerPath):
     ticker = normalize_ticker(ticker)
@@ -83,6 +90,8 @@ async def ai_stock_analysis(ticker: TickerPath):
     }
 
 
+# Return price indicators for the ticker. Too few closes leave individual indicators
+# null, while a response with no closes yields 404.
 @router.get(
     "/historical/{ticker}",
     summary="Calculate historical returns, volatility, and moving averages",

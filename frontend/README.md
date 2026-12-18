@@ -2,20 +2,20 @@
 
 A complete React + TypeScript research interface for the existing FastAPI project. The visual theme uses deep navy surfaces, cyan accents, fine borders, and a circular intelligence graphic inspired by the supplied reference.
 
-## Start on this Windows computer
+## Start on Windows
 
-Open PowerShell and run:
+Double-click `Start-Aether.cmd` in the parent `AI-investment-app` folder. It
+prepares and starts both the backend and frontend, then opens the browser. The
+enclosing `aether` folder also has a `Start-Aether.cmd` shortcut on this computer.
+Use `Stop-Aether.cmd` in either folder to stop services started by the launcher.
+See the [project README](../README.md) for first-run requirements and logs.
+
+From the `AI-investment-app` folder, run only the frontend after starting the
+backend separately with:
 
 ```powershell
-cd C:\app\AI-investment-app
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-App.ps1
-```
-
-The root launcher starts and checks both the frontend and backend. It stores logs in `.local` and reuses compatible running servers. Stop services it started with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Stop-App.ps1` from the same project folder. The frontend uses an installed Node.js runtime or the bundled Codex runtime on this computer and installs exact versions from the lockfile if needed. To run only the frontend after starting the backend separately:
-
-```powershell
-cd C:\app\AI-investment-app\frontend
-& "$env:USERPROFILE\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe" .\node_modules\vite\bin\vite.js --host 127.0.0.1 --port 3000
+cd frontend
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-Frontend.ps1
 ```
 
 Open **http://127.0.0.1:3000**. You should see the Aether dashboard with a dark navy sidebar, cyan circular illustration, a clearly labeled $8,000 simulated portfolio, and four sample positions. The app starts in demo mode so no sign-in or brokerage connection is required.
@@ -29,14 +29,17 @@ npm run dev
 
 ## Connect the current backend
 
-The API URL is configured as `http://127.0.0.1:8000` in `frontend/.env.local`, matching the HTTP client's default. To change it, edit `VITE_API_BASE_URL` in that file (copy `.env.example` to `.env.local` if it is missing), then restart Vite. Every `VITE_` variable is public browser configuration; never put provider credentials there.
+The HTTP client defaults to `http://127.0.0.1:8000`. To change it, copy
+`.env.example` to `.env.local`, edit `VITE_API_BASE_URL`, then restart Vite.
+Every `VITE_` variable is public browser configuration; never put provider
+credentials there.
 
 The backend inspected for this implementation already permits `http://localhost:3000` and `http://127.0.0.1:3000` through CORS. Port 3000 is fixed so Vite cannot silently move to an unapproved origin.
 
 The root launcher checks the backend's current route set before reusing port 8000. To start the backend separately in a visible terminal:
 
 ```powershell
-cd C:\app\AI-investment-app
+cd ..
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
@@ -69,6 +72,24 @@ Check `http://127.0.0.1:8000/docs` for `/auth/login`, `/screen`, `/ai_screen`, `
 - “Remove saved connection” deletes the app’s stored connection using the existing backend endpoint. It does not claim to revoke permissions at the institution.
 - Real provider access depends on Finnhub, OpenAI, and Plaid configuration and plan permissions. The browser tests replace those services; no real brokerage account or financial credentials were used.
 
+## Frontend coding contracts
+
+Keep a short JSDoc comment above a component, hook or helper when its behavior
+is easy to miss. Explain what it receives, what the user sees and any data it
+changes or clears. Put shared units and missing-value rules on the
+[API types](src/types/api.ts).
+
+| Area | Example from the frontend |
+| --- | --- |
+| Business logic | [Watchlist](src/pages/LibraryPages.tsx) clears the previous analysis after an edit succeeds. The user can then analyze the updated list. |
+| API functions | [The request helper](src/api/client.ts) returns parsed JSON or `undefined` for HTTP 204. A 401 with a token signals session expiry. |
+| Scoring algorithms | [The score gauge](src/components/common/ScoreViews.tsx) displays the backend's research score out of 100. A missing score reads `N/A`. A real zero reads `0`. |
+| Data transformations | [The criteria parser](src/utils/format.ts) skips a blank minimum score and keeps `"0"` as the number `0`. |
+| Complex helpers | [The portfolio loader](src/data/demo.ts) can use a bundled snapshot when the demo request fails. Live errors and cancellations pass back to the caller. |
+
+See the [project coding contracts](../CODING_CONTRACTS.md) for the rules behind
+the scores and screening results.
+
 ## How the components fit together
 
 `main.tsx` mounts React and the three providers: routing, server-data caching, and the current session. `App.tsx` chooses the page for the current URL. `AppLayout.tsx` surrounds every page with the sidebar, header, demo indicator, and footer.
@@ -90,7 +111,7 @@ Form values stay in their page because they only affect that form. Session state
 
 ## File map
 
-All paths below are relative to `C:\app\AI-investment-app\frontend`.
+All paths below are relative to this `frontend` folder.
 
 | File                                         | Purpose                                                                                      |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------- |

@@ -8,6 +8,12 @@ import { currency, number, percent } from '../utils/format';
 import { Allocation, HoldingsTable } from '../components/common/PortfolioViews';
 import { ConnectPortfolio } from '../components/common/ConnectPortfolio';
 import { Badge, Empty, ErrorState, Loading, PageHeader, Panel } from '../components/common/UI';
+
+/**
+ * Share the portfolio between the overview and holdings routes. Live data
+ * requires sign-in. Insights make a separate server request even in demo mode,
+ * so a missing explanation leaves the original figures visible.
+ */
 export default function PortfolioPage() {
   const { demo, setDemo, user } = useSession();
   const holdingsOnly = useLocation().pathname === '/holdings';

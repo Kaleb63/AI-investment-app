@@ -14,7 +14,9 @@ import type {
   User,
   WatchlistEntry,
 } from '../types/api';
+/** Encode a ticker as one URL segment. The caller handles validation and case. */
 const symbol = (ticker: string) => encodeURIComponent(ticker);
+/** Return the original response or raise ApiError with code incompatible_api if validation fails. */
 function requireContract<T>(value: T, valid: boolean): T {
   if (!valid)
     throw new ApiError(
@@ -25,7 +27,9 @@ function requireContract<T>(value: T, valid: boolean): T {
   return value;
 }
 export const api = {
+  /** Wait up to five seconds for the API's welcome message. This checks reachability only. */
   health: (signal?: AbortSignal) => request<{ message: string }>('/', { signal, timeout: 5000 }),
+  /** Fetch a ticker's metrics and score. The server records the analysis in its history. */
   analysis: async (ticker: string, signal?: AbortSignal) => {
     const data = await request<Analysis>(`/analysis/${symbol(ticker)}`, { signal });
     return requireContract(
@@ -39,31 +43,44 @@ export const api = {
       ),
     );
   },
+  /** Return the ticker's price and the quote fields supplied by the market data provider. */
   quote: (ticker: string, signal?: AbortSignal) =>
     request<Quote>(`/stock/${symbol(ticker)}`, { signal }),
+  /** Request the ticker's analysis with an AI explanation. Allow up to 90 seconds. */
   explanation: (ticker: string) =>
     request<Analysis & { ai_explanation: string }>(`/ai_analysis/${symbol(ticker)}`, {
       timeout: 90000,
     }),
+  /** Fetch price history statistics. Periods with too few observations can have null values. */
   historical: (ticker: string, signal?: AbortSignal) =>
     request<Historical>(`/historical/${symbol(ticker)}`, { signal }),
+  /** Return one page of US equities matching a ticker or name, ordered by ticker. */
   universe: (limit = 100, search = '', offset = 0, signal?: AbortSignal) =>
     request<Universe>(
       `/stock_universe?asset_type=equity&limit=${limit}&offset=${offset}&search=${encodeURIComponent(search)}`,
       { signal },
     ),
+  /** Screen a nonempty ticker list. Results separate matches, rejections and unavailable data. */
   screen: (tickers: string[], criteria: Criteria) =>
     request<ScreenResult>('/screen', {
       method: 'POST',
       body: { tickers, ...criteria },
       timeout: 180000,
     }),
+  /**
+   * Turn a query into criteria and screen the supplied tickers or a limited set of US equities.
+   * The response keeps matches even when individual explanations fail.
+   */
   aiScreen: (query: string, tickers?: string[], universe_limit = 100) =>
     request<AIScreenResult>('/ai_screen', {
       method: 'POST',
       body: { query, ...(tickers ? { tickers } : {}), universe_limit, include_explanations: true },
       timeout: 240000,
     }),
+  /**
+   * Fetch a simulated portfolio or the signed-in user's connected holdings.
+   * Require holdings, allocations and a numeric total. An optional AI explanation can be null.
+   */
   portfolio: async (demo: boolean, includeAi = false, signal?: AbortSignal) => {
     const data = await request<Portfolio>(
       `${demo ? '/demo' : ''}/portfolio_analysis?include_ai=${includeAi}`,
@@ -79,30 +96,45 @@ export const api = {
       ),
     );
   },
+  /** Exchange credentials for a token. The caller must set it before making private requests. */
   login: (email: string, password: string) =>
     request<{ access_token: string }>('/auth/login', { method: 'POST', body: { email, password } }),
+  /** Create a user and return their profile. Sign-in is a separate request. */
   register: (email: string, password: string) =>
     request<User>('/auth/register', { method: 'POST', body: { email, password } }),
+  /** Return the profile for the current bearer token. */
   me: () => request<User>('/auth/me'),
+  /** List the signed-in user's watchlist entries, newest first. */
   watchlist: (signal?: AbortSignal) => request<WatchlistEntry[]>('/watchlist', { signal }),
+  /** Save one ticker after a quote check. Duplicate entries fail with HTTP 409. */
   addWatchlist: (ticker: string) =>
     request<WatchlistEntry>('/watchlist', { method: 'POST', body: { ticker } }),
+  /** Remove the user's entry by ticker. A missing entry fails with HTTP 404. */
   removeWatchlist: (ticker: string) =>
     request<void>(`/watchlist/${symbol(ticker)}`, { method: 'DELETE' }),
+  /** Screen all saved tickers with default criteria. An empty watchlist raises an error. */
   analyzeWatchlist: () => request<ScreenResult>('/watchlist/analysis', { timeout: 180000 }),
+  /** List the user's saved criteria, newest first. */
   savedScreens: (signal?: AbortSignal) => request<SavedScreen[]>('/saved_screens', { signal }),
+  /** Save a named set of thresholds for reuse. The ticker list and results stay separate. */
   saveScreen: (name: string, criteria: Criteria) =>
     request<SavedScreen>('/saved_screens', { method: 'POST', body: { name, criteria } }),
+  /** Delete the user's saved screen by ID. A missing screen fails with HTTP 404. */
   deleteScreen: (id: string) =>
     request<void>(`/saved_screens/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  /** Return up to 100 of the user's most recent scan summaries. */
   history: (signal?: AbortSignal) => request<ScanHistory[]>('/scan_history', { signal }),
+  /** List the user's saved Plaid connections, including ones in an error state. */
   connections: (signal?: AbortSignal) => request<Connection[]>('/plaid/connections', { signal }),
+  /** Request a token to open Plaid Link for the signed-in user. */
   linkToken: () => request<{ link_token: string }>('/create_link_token', { method: 'POST' }),
+  /** Exchange a public token on the server and return the saved connection's metadata. */
   exchangeToken: (public_token: string, institution_id?: string, institution_name?: string) =>
     request<Connection>('/exchange_public_token', {
       method: 'POST',
       body: { public_token, institution_id, institution_name },
     }),
+  /** Delete Aether's saved connection by ID. This affects only the record held by Aether. */
   removeConnection: (id: string) =>
     request<void>(`/plaid/connections/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

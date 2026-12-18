@@ -32,6 +32,10 @@ class MemoryTTLCache:
         self._misses = 0
 
     async def get(self, key: str) -> Any | None:
+        """Return the stored value or None on a miss.
+
+        Reading an expired entry removes it and counts as a miss.
+        """
         async with self._lock:
             entry = self._items.get(key)
             if entry is None or entry.expires_at <= time.monotonic():
@@ -42,6 +46,7 @@ class MemoryTTLCache:
             return entry.value
 
     async def set(self, key: str, value: Any, ttl_seconds: int) -> None:
+        """Replace the value and restart its lifetime in seconds, without copying it."""
         async with self._lock:
             self._items[key] = CacheEntry(
                 value=value,

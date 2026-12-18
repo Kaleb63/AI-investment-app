@@ -4,6 +4,10 @@ import { api } from '../api/services';
 export const demoPortfolio = snapshot.portfolio as Portfolio;
 // Stored backend results. The browser never runs financial scoring or screen rules.
 export const demoScreen = snapshot.screen as Omit<ScreenResult, 'performance'>;
+/**
+ * Return the portfolio with a label identifying its source. Only demo requests
+ * fall back to the bundled snapshot. Cancellation and live errors pass through.
+ */
 export async function getPortfolio(demo: boolean, signal?: AbortSignal) {
   if (!demo)
     return { portfolio: await api.portfolio(false, false, signal), source: 'connected' as const };
@@ -14,6 +18,7 @@ export async function getPortfolio(demo: boolean, signal?: AbortSignal) {
     return { portfolio: demoPortfolio, source: 'bundled-demo' as const };
   }
 }
+/** Look up an exact ticker in the snapshot. Throw if either metrics or the score is missing. */
 export function getDemoAnalysis(ticker: string): Analysis {
   const holding = demoPortfolio.holdings.find((item) => item.ticker === ticker);
   if (!holding?.analysis?.metrics || !holding.analysis.score)

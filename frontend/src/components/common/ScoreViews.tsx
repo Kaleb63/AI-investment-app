@@ -1,6 +1,11 @@
 import type { Analysis, EquityScore } from '../../types/api';
 import { label, number, percent } from '../../utils/format';
 import { Badge, Panel } from './UI';
+
+/**
+ * Draw the supplied research score out of 100. A missing score and a real zero
+ * both leave the ring empty, but their labels are N/A and 0 respectively.
+ */
 export function ScoreGauge({ score }: { score: EquityScore }) {
   return (
     <div className="score-gauge">
@@ -26,6 +31,12 @@ export function ScoreGauge({ score }: { score: EquityScore }) {
     </div>
   );
 }
+
+/**
+ * Show the backend's equity research score, signal and coverage.
+ * Pair each category with its configured weight even when its score is missing.
+ * The panel makes no decision about investment eligibility.
+ */
 export function ScorePanel({ analysis }: { analysis: Analysis }) {
   const score = analysis.score;
   return (
@@ -64,6 +75,8 @@ export function ScorePanel({ analysis }: { analysis: Analysis }) {
     </div>
   );
 }
+
+/** Show growth, margin, return on equity and price return as percentages. Keep ratios unscaled. */
 export function MetricsGrid({ analysis }: { analysis: Analysis }) {
   const fields = [
     ['pe_ratio', 'P/E ratio', false],

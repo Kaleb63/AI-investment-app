@@ -33,6 +33,7 @@ class PlaidService:
             self.client = plaid_api.PlaidApi(plaid.ApiClient(configuration))
 
     def _require_client(self):
+        """Return the Plaid client or raise a 503 error when credentials are missing."""
         if self.client is None:
             raise AppError(
                 "plaid_not_configured",
@@ -42,6 +43,7 @@ class PlaidService:
         return self.client
 
     async def create_link_token(self, user_id: str) -> str:
+        """Request a Plaid Link token for this user's US investment accounts."""
         client = self._require_client()
         request = LinkTokenCreateRequest(
             products=[Products("investments")],
@@ -57,6 +59,7 @@ class PlaidService:
             raise ProviderError("plaid_error", "Plaid link token creation failed", 502) from exc
 
     async def create_sandbox_public_token(self) -> str:
+        """Request a test public token or raise a 403 error outside Plaid's sandbox."""
         if settings.plaid_environment != "sandbox":
             raise AppError(
                 "sandbox_only",
@@ -75,6 +78,10 @@ class PlaidService:
             raise ProviderError("plaid_error", "Plaid sandbox token creation failed", 502) from exc
 
     async def exchange_public_token(self, public_token: str) -> dict[str, str]:
+        """Exchange a public token for an item ID and a server-only access token.
+
+        The caller must encrypt the access token before storing it.
+        """
         client = self._require_client()
         request = ItemPublicTokenExchangeRequest(public_token=public_token)
         try:
@@ -87,6 +94,7 @@ class PlaidService:
             raise ProviderError("plaid_error", "Plaid public-token exchange failed", 502) from exc
 
     async def get_holdings(self, access_token: str) -> dict[str, Any]:
+        """Fetch raw holdings with an access token. A failed Plaid call raises ProviderError."""
         client = self._require_client()
         request = InvestmentsHoldingsGetRequest(access_token=access_token)
         try:
@@ -101,6 +109,11 @@ class PlaidService:
 
     @staticmethod
     def clean_holdings(data: dict[str, Any]) -> list[dict[str, Any]]:
+        """Join Plaid holdings to securities by ID and keep one row per holding.
+
+        Unmatched securities have no ticker or name and use type "other".
+        Missing institution values default to zero.
+        """
         securities = {security["security_id"]: security for security in data.get("securities", [])}
         portfolio = []
         for holding in data.get("holdings", []):

@@ -1,4 +1,7 @@
+/** Null marks an unavailable number. Zero is a reported value. */
 export type Nullable = number | null;
+
+/** Growth, margin and return fields use percentages directly. A value of 12 means 12%. */
 export interface Metrics {
   ticker: string;
   pe_ratio: Nullable;
@@ -11,11 +14,16 @@ export interface Metrics {
   beta: Nullable;
   '52_week_return': Nullable;
 }
+
+/** The research score comes from the backend. It carries no investment eligibility decision. */
 export interface EquityScore {
+  /** A score out of 100, or null when no category with positive weight can be scored. */
   overall_score: Nullable;
   signal: string;
+  /** Percentage of the configured weight covered by scored categories. */
   data_coverage: number;
   categories: Record<string, Nullable>;
+  /** Original percentage weights, including categories with no score. */
   weights: Record<string, number>;
   reasons: string[];
 }
@@ -24,6 +32,8 @@ export interface Analysis {
   metrics: Metrics;
   score: EquityScore;
 }
+
+/** The displayed price comes from quote.c. The daily change is an amount in d and a percent in dp. */
 export interface Quote {
   ticker: string;
   price: number;
@@ -38,6 +48,8 @@ export interface Quote {
     t: number;
   };
 }
+
+/** Returns and volatility are percentages. Moving averages use price units. */
 export interface Historical {
   ticker: string;
   start_date: string;
@@ -49,6 +61,8 @@ export interface Historical {
   moving_averages: Record<string, Nullable>;
   note: string;
 }
+
+/** An omitted or null threshold leaves that filter off. A supplied zero still applies. */
 export interface Criteria {
   min_score?: number | null;
   max_pe_ratio?: number | null;
@@ -62,6 +76,8 @@ export interface Match extends Analysis {
   passed_criteria: string[];
   ai_explanation?: string | null;
 }
+
+/** At least one rule failed. Other rules may also lack enough data to evaluate. */
 export interface Rejected extends Match {
   failed_criteria: {
     criterion: string;
@@ -71,6 +87,8 @@ export interface Rejected extends Match {
   }[];
   unevaluated_criteria: { criterion: string; required_value: number; reason: string }[];
 }
+
+/** A live scan includes timings and one outcome per unique ticker. */
 export interface ScreenResult {
   criteria: Criteria;
   summary: {
@@ -94,6 +112,7 @@ export interface ScreenResult {
   };
   matching_stocks: Match[];
   rejected_stocks: Rejected[];
+  /** Includes both missing data and errors. The summary counts them separately. */
   unavailable_stocks: {
     ticker: string;
     status: string;
@@ -101,6 +120,8 @@ export interface ScreenResult {
     missing_criteria: { criterion: string; reason: string }[];
   }[];
 }
+
+/** Explanation errors are keyed by ticker and leave the screening results intact. */
 export interface AIScreenResult {
   query: string;
   interpreted_criteria: Criteria;
@@ -108,6 +129,8 @@ export interface AIScreenResult {
   results: ScreenResult;
   explanation_errors: Record<string, string>;
 }
+
+/** A holding can contribute to portfolio value and weight even when it has no equity score. */
 export interface Holding {
   ticker: string | null;
   name: string | null;
@@ -119,6 +142,8 @@ export interface Holding {
   sector?: string | null;
   analysis?: { metrics?: Metrics; score?: EquityScore; status?: string; reason?: string } | null;
 }
+
+/** Position weights, concentration shares and allocations are percentages of portfolio value. */
 export interface Portfolio {
   simulated: boolean;
   total_value: number;
@@ -126,12 +151,14 @@ export interface Portfolio {
   largest_position: { ticker: string | null; name: string | null; weight: number } | null;
   top_3_concentration: number;
   top_5_concentration: number;
+  /** Sum of squared percentage weights. One 100% holding gives an index of 10,000. */
   concentration_hhi: number;
   effective_position_count: Nullable;
   asset_type_allocation: Record<string, number>;
   sector_allocation: Record<string, number>;
   largest_sector: { sector: string; weight: number } | null;
   holdings: Holding[];
+  /** Null when commentary was skipped or unavailable. The calculated figures remain usable. */
   ai_explanation: string | null;
 }
 export interface User {
@@ -166,6 +193,8 @@ export interface Connection {
   institution_name: string | null;
   connection_status: string;
 }
+
+/** The total counts all matching symbols before the server applies the offset and page limit. */
 export interface Universe {
   source: string;
   total_available: number;

@@ -6,6 +6,7 @@ DEFAULT_WEIGHTS = ScoringWeights()
 
 
 def score_growth_metric(growth: float) -> float:
+    """Map a growth percentage to a score from 15 to 100. Flat growth scores 50."""
     if growth >= 20:
         return 100
     if growth >= 10:
@@ -23,7 +24,14 @@ def score_equity(
     metrics: dict[str, Any],
     weights: ScoringWeights | None = None,
 ) -> dict[str, Any]:
-    """Return a deterministic score, reweighted over available categories."""
+    """Return a research score out of 100, a signal and reasons from stock metrics.
+
+    Use 20 for 20% growth and None for a missing metric. The weighted average
+    uses only scored categories. Their combined weight is the coverage.
+    With no usable weight, the score is None and the signal is insufficient_data.
+    Otherwise the rounded score is positive at 70 or above, mixed from 40
+    to below 70 and negative below 40.
+    """
 
     weights_model = weights or DEFAULT_WEIGHTS
     weight_values = weights_model.model_dump()

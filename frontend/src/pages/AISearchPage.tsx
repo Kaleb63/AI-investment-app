@@ -9,6 +9,11 @@ import { Badge, ErrorState, Loading, PageHeader, Panel } from '../components/com
 import { CriteriaSummary, ScreenResults } from '../components/common/ScreenResults';
 const sampleQuery =
   'Find profitable companies with a score of at least 70, a P/E no higher than 30, and a profit margin of at least 20%.';
+
+/**
+ * Use the universe limit when a live search has no custom tickers.
+ * Keep the interpreted rules and results visible if individual explanations fail.
+ */
 export default function AISearchPage() {
   const { demo, setDemo } = useSession();
   const [query, setQuery] = useState('');
@@ -20,6 +25,7 @@ export default function AISearchPage() {
     mutationFn: () =>
       api.aiScreen(query.trim(), tickers.trim() ? parseTickers(tickers) : undefined, limit),
   });
+  /** Show the stored demo or validate the live query and optional ticker list before searching. */
   function submit(event: FormEvent) {
     event.preventDefault();
     setInputError('');

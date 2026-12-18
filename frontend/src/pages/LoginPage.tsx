@@ -5,6 +5,8 @@ import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { useSession } from '../context/Session';
 import { ErrorState } from '../components/common/UI';
 import { IntelligenceCore } from '../components/common/IntelligenceCore';
+
+/** Trim the email and preserve the password as typed. Open the dashboard after sign-in succeeds. */
 export default function LoginPage() {
   const { signIn, user, expired, setDemo } = useSession();
   const navigate = useNavigate();

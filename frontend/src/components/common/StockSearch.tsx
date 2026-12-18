@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Search, ArrowUpRight } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { tickerPattern } from '../../utils/format';
+
+/** Open the stock page for a trimmed, uppercase symbol. Keep invalid input in place for editing. */
 export function StockSearch({ large = false }: { large?: boolean }) {
   const [ticker, setTicker] = useState('');
   const [error, setError] = useState('');

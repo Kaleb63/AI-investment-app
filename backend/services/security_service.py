@@ -22,6 +22,7 @@ def verify_password(password: str, hashed_password: str) -> bool:
 
 
 def create_access_token(user_id: str) -> str:
+    """Sign an access token for the user ID with the configured lifetime in minutes."""
     expires_at = datetime.now(UTC) + timedelta(minutes=settings.access_token_expire_minutes)
     return jwt.encode(
         {"sub": user_id, "exp": expires_at, "type": "access"},
@@ -31,6 +32,10 @@ def create_access_token(user_id: str) -> str:
 
 
 def decode_access_token(token: str) -> str:
+    """Verify the token and return its user ID.
+
+    An invalid signature, expired token, missing user ID or wrong token type raises a 401 error.
+    """
     try:
         payload = jwt.decode(
             token,
@@ -47,6 +52,10 @@ def decode_access_token(token: str) -> str:
 
 
 def _fernet() -> Fernet:
+    """Use the Plaid key if configured, otherwise derive a key from the app secret.
+
+    An invalid configured key raises a 500 error.
+    """
     if settings.plaid_encryption_key:
         key = settings.plaid_encryption_key.encode()
     else:
@@ -63,10 +72,12 @@ def _fernet() -> Fernet:
 
 
 def encrypt_secret(value: str) -> str:
+    """Encrypt a credential for storage. Keep the same key available to read it later."""
     return _fernet().encrypt(value.encode()).decode()
 
 
 def decrypt_secret(value: str) -> str:
+    """Recover a stored credential or raise a 500 error if its ciphertext fails verification."""
     try:
         return _fernet().decrypt(value.encode()).decode()
     except InvalidToken as exc:

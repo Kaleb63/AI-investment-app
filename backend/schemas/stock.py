@@ -27,6 +27,7 @@ class ScoringWeights(BaseModel):
 
     @model_validator(mode="after")
     def weights_must_total_100(self):
+        """Accept research weights within 0.001 percentage points of a total of 100."""
         if abs(sum(self.model_dump().values()) - 100) > 0.001:
             raise ValueError("scoring weights must sum to 100")
         return self

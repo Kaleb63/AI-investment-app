@@ -25,6 +25,7 @@ router = APIRouter(tags=["screening"])
 
 
 def _save_scan(db: Session, user: User | None, result: ScreenResponse) -> None:
+    """Commit the criteria and summary for this scan, leaving the user ID empty for guests."""
     db.add(
         ScanHistory(
             user_id=user.id if user else None,
@@ -39,6 +40,8 @@ def _save_scan(db: Session, user: User | None, result: ScreenResponse) -> None:
     db.commit()
 
 
+# Apply the supplied criteria to the tickers and save a scan summary, even for guests.
+# Return matches, rejections and unavailable stocks separately.
 @router.post(
     "/screen",
     response_model=ScreenResponse,
@@ -54,6 +57,8 @@ async def screen_stocks(
     return result
 
 
+# Filter by exchange, asset type and search text. Return a page sorted by ticker
+# and the total number of symbols matching the filters before pagination.
 @router.get("/stock_universe", summary="List supported U.S. equities and ETFs")
 async def stock_universe(
     exchange: str = Query(default="US", min_length=1, max_length=10),
@@ -71,6 +76,8 @@ async def stock_universe(
     )
 
 
+# Translate the query into rules, screen the supplied tickers or a page of equities,
+# and save a summary. Return the rules and results even if individual explanations fail.
 @router.post(
     "/ai_screen",
     response_model=AIScreenResponse,
@@ -119,6 +126,7 @@ async def ai_screen(
     )
 
 
+# Save and return the signed-in user's named criteria without running a scan.
 @router.post(
     "/saved_screens",
     response_model=SavedScreenResponse,
@@ -141,6 +149,7 @@ def save_screen(
     return saved
 
 
+# Return the signed-in user's saved criteria, newest first.
 @router.get(
     "/saved_screens",
     response_model=list[SavedScreenResponse],
@@ -159,6 +168,7 @@ def list_saved_screens(
     )
 
 
+# Delete the signed-in user's saved screen. Return 404 if the user has no screen with that ID.
 @router.delete("/saved_screens/{screen_id}", status_code=204)
 def delete_saved_screen(
     screen_id: str,
@@ -177,6 +187,7 @@ def delete_saved_screen(
     db.commit()
 
 
+# Return up to 100 of the signed-in user's most recent scans, newest first.
 @router.get("/scan_history", summary="List the signed-in user's scan history")
 def scan_history(
     user: User = Depends(get_current_user),

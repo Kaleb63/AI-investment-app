@@ -40,6 +40,11 @@ def _payload(code: str, message: str, details: Any = None) -> dict[str, Any]:
 
 
 def register_error_handlers(app: FastAPI) -> None:
+    """Set up JSON errors with a code, message and optional details.
+
+    Keep application and HTTP status codes. Validation errors use 422,
+    database failures use 503 and unexpected exceptions use 500.
+    """
     @app.exception_handler(AppError)
     async def app_error_handler(_request: Request, exc: AppError):
         return JSONResponse(
@@ -63,6 +68,7 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(_request: Request, exc: RequestValidationError):
+        """Return field errors without the validator context, which can contain exceptions."""
         safe_errors = []
         for error in exc.errors():
             safe_errors.append({key: value for key, value in error.items() if key != "ctx"})

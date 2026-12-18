@@ -18,6 +18,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self._lock = asyncio.Lock()
 
     async def dispatch(self, request: Request, call_next):
+        """Count requests per client host over the last minute in this process.
+
+        Skip the root, health, docs and OpenAPI paths. Block excess requests
+        with HTTP 429 and tell the client to retry in 60 seconds.
+        """
         if request.url.path in {"/", "/health", "/docs", "/openapi.json"}:
             return await call_next(request)
 

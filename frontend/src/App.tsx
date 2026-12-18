@@ -20,6 +20,8 @@ const History = lazy(() =>
 const Settings = lazy(() => import('./pages/SettingsPage'));
 const Login = lazy(() => import('./pages/LoginPage'));
 const NotFound = lazy(() => import('./pages/NotFoundPage'));
+
+/** Remount workspace pages when the account or data mode changes to clear page-local state. */
 export default function App() {
   const { demo, user } = useSession();
   return (

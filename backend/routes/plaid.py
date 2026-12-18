@@ -18,6 +18,7 @@ router = APIRouter(tags=["plaid and portfolios"])
 
 
 def _user_items(db: Session, user_id: str) -> list[PlaidItem]:
+    """Return only the user's active connections, or an empty list if none are active."""
     return list(
         db.scalars(
             select(PlaidItem).where(
@@ -29,6 +30,10 @@ def _user_items(db: Session, user_id: str) -> list[PlaidItem]:
 
 
 async def _all_holdings(db: Session, user: User) -> list[dict[str, Any]]:
+    """Combine holdings from successful connections and save updated account details.
+
+    Mark failed connections as errors. Raise 400 if none are active or 502 if all fail.
+    """
     items = _user_items(db, user.id)
     if not items:
         raise AppError(
@@ -71,16 +76,20 @@ async def _all_holdings(db: Session, user: User) -> list[dict[str, Any]]:
     return holdings
 
 
+# Return a Link token for the signed-in user. Saving a connection requires a later exchange.
 @router.post("/create_link_token", summary="Create a Plaid Link token")
 async def create_link_token(user: User = Depends(get_current_user)):
     return {"link_token": await plaid_service.create_link_token(user.id)}
 
 
+# Give signed-in callers a test public token. Return 403 outside Plaid's sandbox.
 @router.post("/sandbox_public_token", summary="Create a Plaid sandbox public token")
 async def sandbox_public_token(_user: User = Depends(get_current_user)):
     return {"public_token": await plaid_service.create_sandbox_public_token()}
 
 
+# Exchange the public token, save the encrypted access token and return connection details.
+# Reject an item linked to another user with 409.
 @router.post(
     "/exchange_public_token",
     response_model=PlaidConnectionResponse,
@@ -118,6 +127,7 @@ async def exchange_public_token(
     }
 
 
+# List all of the user's connections, including failed ones, without exposing access tokens.
 @router.get(
     "/plaid/connections",
     response_model=list[PlaidConnectionResponse],
@@ -139,6 +149,7 @@ def list_connections(
     ]
 
 
+# Delete the user's local connection only. Return 404 if the user has no such connection.
 @router.delete("/plaid/connections/{connection_id}", status_code=204)
 def remove_connection(
     connection_id: str,
@@ -157,6 +168,7 @@ def remove_connection(
     db.commit()
 
 
+# Both paths return the user's combined holdings, which may omit failed connections.
 @router.get("/holdings", summary="Retrieve cleaned Plaid holdings")
 @router.get("/plaid_portfolio", summary="Retrieve the user's Plaid portfolio")
 async def holdings(
@@ -166,6 +178,8 @@ async def holdings(
     return {"portfolio": await _all_holdings(db, user)}
 
 
+# Analyze the user's available holdings. If an optional AI explanation fails,
+# return the portfolio metrics with a null explanation.
 @router.get("/portfolio", summary="Calculate portfolio allocations and concentration")
 @router.get("/portfolio_analysis", summary="Analyze the signed-in user's portfolio")
 async def portfolio_analysis(

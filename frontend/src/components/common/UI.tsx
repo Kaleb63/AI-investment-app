@@ -25,6 +25,8 @@ export function PageHeader({
     </div>
   );
 }
+
+/** Always show the content. A title is required to display the subtitle and header actions. */
 export function Panel({
   title,
   subtitle,
@@ -72,6 +74,8 @@ export function Loading({ text = 'Retrieving financial data…' }: { text?: stri
     </div>
   );
 }
+
+/** Show the error message and offer a manual retry only when the caller supplies one. */
 export function ErrorState({ error, retry }: { error: unknown; retry?: () => void }) {
   return (
     <div className="error-state" role="alert">
@@ -108,6 +112,11 @@ export function Empty({
     </div>
   );
 }
+
+/**
+ * Prompt guests to sign in and signed-in demo users to switch to live data.
+ * Callers must also disable the private query until the session is ready.
+ */
 export function SignInRequired({ feature }: { feature: string }) {
   const { user, demo, setDemo } = useSession();
   return (
@@ -134,6 +143,8 @@ export function SignInRequired({ feature }: { feature: string }) {
     </Panel>
   );
 }
+
+/** Replace a failed render with a reload prompt. Reloading starts a fresh session. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {

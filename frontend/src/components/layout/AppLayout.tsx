@@ -112,6 +112,11 @@ function Navigation({ close }: { close: () => void }) {
     </>
   );
 }
+
+/**
+ * Host the current page and navigation. Path changes close the mobile menu
+ * and scroll to the top. Closing the dialog returns focus to the menu button.
+ */
 export default function AppLayout() {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);

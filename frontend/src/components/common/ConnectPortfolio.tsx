@@ -4,6 +4,10 @@ import { usePlaidLink } from 'react-plaid-link';
 import { Link2 } from 'lucide-react';
 import { api } from '../../api/services';
 import { ErrorState } from './UI';
+/**
+ * Open Link on user action and call finished only after the server saves the connection.
+ * A normal exit cancels the flow. Link and token exchange errors appear here for retry.
+ */
 function PlaidLauncher({
   token,
   finished,
@@ -73,6 +77,8 @@ function PlaidLauncher({
     </div>
   );
 }
+
+/** Request a Link token only on a click. The parent page checks for a signed-in live session. */
 export function ConnectPortfolio() {
   const [token, setToken] = useState<string | null>(null);
   const [complete, setComplete] = useState(false);
@@ -84,6 +90,7 @@ export function ConnectPortfolio() {
       setToken(data.link_token);
     },
   });
+  /** After a successful exchange, discard the Link token and mark holdings and connections stale. */
   function finish() {
     setToken(null);
     setComplete(true);

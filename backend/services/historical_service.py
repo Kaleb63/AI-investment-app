@@ -8,6 +8,10 @@ from backend.services.finnhub_service import FinnhubService, finnhub_service
 
 
 def _period_return(closes: list[float], trading_days: int) -> float | None:
+    """Given closes in date order, return the percent change over the requested period.
+
+    Return None if there are too few closes or the starting price is zero.
+    """
     if len(closes) <= trading_days or closes[-trading_days - 1] == 0:
         return None
     return round((closes[-1] / closes[-trading_days - 1] - 1) * 100, 2)
@@ -18,6 +22,11 @@ class HistoricalService:
         self.market_data = market_data
 
     async def analyze(self, ticker: str) -> dict[str, Any]:
+        """Use daily closes to calculate percent returns, annualized volatility and averages.
+
+        Volatility is a percentage based on 252 trading days per year.
+        Missing history raises ProviderError, while short series leave some indicators as None.
+        """
         end_date = date.today()
         start_date = end_date - timedelta(days=370)
         data = await self.market_data.get_candles(ticker, start_date, end_date)

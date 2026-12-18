@@ -45,6 +45,11 @@ def evaluate_screening_criteria(
     score: dict[str, Any],
     criteria: dict[str, float],
 ) -> tuple[list, list, list]:
+    """Check supported criteria against one stock's metrics and research score.
+
+    Return passed rule names, failed comparisons and rules missing data, in that order.
+    Equality passes either limit. A missing value leaves the rule unevaluated.
+    """
     passed, failed, unavailable = [], [], []
     for criterion, required_value in criteria.items():
         source, value_key, comparison = SCREENING_RULES[criterion]
@@ -88,6 +93,12 @@ class ScreeningService:
         request: ScreenRequest,
         criteria: dict[str, float],
     ) -> dict[str, Any]:
+        """Fetch and score one ticker, then classify it for the screen.
+
+        An unscorable stock is unavailable. For a scored stock, any failed
+        rule means rejection even if another rule lacks data. A match needs
+        every requested rule to pass.
+        """
         try:
             metrics = await self.market_data.get_clean_metrics(ticker)
             score = score_equity(metrics, request.weights)
@@ -143,6 +154,11 @@ class ScreeningService:
             }
 
     async def screen(self, request: ScreenRequest) -> ScreenResponse:
+        """Group a validated ticker list into matches, rejections and unavailable stocks.
+
+        Each group keeps the requested order. Errors and timeouts affect only
+        their own tickers and count separately from missing data in the summary.
+        """
         started_at = time.perf_counter()
         before_cache = self.cache.stats()
         criteria_data = request.model_dump(exclude={"tickers", "weights"}, exclude_none=True)

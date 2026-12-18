@@ -23,6 +23,11 @@ class StockUniverseService:
         limit: int = 1000,
         offset: int = 0,
     ) -> dict[str, Any]:
+        """Filter exchange listings by asset type and search text, then page by ticker.
+
+        Skip invalid symbols and known non-USD listings, and prefer equities over ETFs
+        for duplicate tickers. The total counts distinct matches before pagination.
+        """
         raw_symbols = await self.provider.get_symbols(exchange.upper())
         unique: dict[str, dict[str, Any]] = {}
 

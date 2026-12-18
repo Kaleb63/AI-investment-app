@@ -16,6 +16,8 @@ class BrokerService(ABC):
 
 
 class UnavailableBrokerService(BrokerService):
+    """Report trading as disabled. An empty positions list means no broker is connected."""
+
     async def get_account(self, user_id: str) -> dict[str, Any]:
         return {"status": "unavailable", "trading_enabled": False}
 
@@ -23,6 +25,7 @@ class UnavailableBrokerService(BrokerService):
         return []
 
     async def place_order(self, user_id: str, order: dict[str, Any]) -> dict[str, Any]:
+        """Reject every order with NotImplementedError before sending anything."""
         raise NotImplementedError("No trading broker is configured")
 
 

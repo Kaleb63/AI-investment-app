@@ -13,10 +13,16 @@ export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.
   '',
 );
 let accessToken: string | null = null;
+/** Keep the bearer token in memory for later requests. Pass null to clear it. */
 export function setAccessToken(token: string | null) {
   accessToken = token;
 }
 type Options = Omit<RequestInit, 'body'> & { body?: unknown; timeout?: number };
+/**
+ * Send JSON to an API path and return parsed JSON, or undefined for HTTP 204.
+ * A 401 while a token is set signals session expiry. Caller cancellation passes
+ * through, while request failures and timeouts (in milliseconds) raise ApiError.
+ */
 export async function request<T>(path: string, options: Options = {}): Promise<T> {
   const { body, timeout = 30000, signal, ...rest } = options;
   const controller = new AbortController();
@@ -76,5 +82,6 @@ export async function request<T>(path: string, options: Options = {}): Promise<T
     clearTimeout(timer);
   }
 }
+/** Use the message on an Error and a generic fallback for other thrown values. */
 export const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong. Please try again.';

@@ -10,6 +10,10 @@ import { Badge, Empty, ErrorState, Loading, PageHeader, Panel } from '../compone
 import { CriteriaSummary, ScreenResults } from '../components/common/ScreenResults';
 import type { Criteria } from '../types/api';
 
+/**
+ * Prefill the form once from saved or historical criteria. Keep zero thresholds
+ * and omit unset ones. Loading criteria waits for the user to run the screen.
+ */
 export default function ScreenerPage() {
   const { demo, setDemo, user } = useSession();
   const location = useLocation();
@@ -29,6 +33,7 @@ export default function ScreenerPage() {
   const [showDemo, setShowDemo] = useState(false);
   const [name, setName] = useState('');
   const run = useMutation({
+    /** Validate the filters and send either the typed tickers or a nonempty page of equities. */
     mutationFn: async () => {
       const criteria = parseCriteria(values);
       const selected =
@@ -40,12 +45,14 @@ export default function ScreenerPage() {
     },
   });
   const save = useMutation({
+    /** Prefer the criteria that produced the displayed results over any edits to the form. */
     mutationFn: () => api.saveScreen(name.trim(), run.data?.criteria || parseCriteria(values)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['saved-screens'] });
       setName('');
     },
   });
+  /** Show the stored demo or validate live input before starting a scan. */
   function submit(event: FormEvent) {
     event.preventDefault();
     setInputError('');

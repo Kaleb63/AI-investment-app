@@ -8,6 +8,8 @@ from backend.services.portfolio_service import portfolio_service
 router = APIRouter(prefix="/demo", tags=["demo"])
 
 
+# Analyze the sample holdings and mark the response as simulated. AI commentary
+# is optional. Return 404 when demo mode is disabled.
 @router.get(
     "/portfolio_analysis",
     summary="Analyze a clearly marked simulated portfolio",

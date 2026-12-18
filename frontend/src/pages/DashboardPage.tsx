@@ -17,6 +17,10 @@ import { Allocation, HoldingsTable } from '../components/common/PortfolioViews';
 import { IntelligenceCore } from '../components/common/IntelligenceCore';
 import { Badge, Empty, ErrorState, Loading, PageHeader, Panel } from '../components/common/UI';
 
+/**
+ * Reuse the portfolio page's cache for the same account and mode.
+ * Skip live holdings for guests and show up to four recent stocks from this session.
+ */
 export default function DashboardPage() {
   const { demo, user, recent } = useSession();
   const result = useQuery({

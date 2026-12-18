@@ -10,6 +10,11 @@ import { Badge, Empty, ErrorState, Loading, PageHeader, Panel } from '../compone
 import { StockSearch } from '../components/common/StockSearch';
 import { MetricsGrid, ScorePanel } from '../components/common/ScoreViews';
 
+/**
+ * Load a valid ticker from the demo snapshot or fetch live analysis and a quote
+ * independently. A quote failure leaves the score visible. History and live AI
+ * explanations load only on request.
+ */
 export default function StockAnalysisPage() {
   const { ticker: routeTicker } = useParams();
   const ticker = (routeTicker || '').toUpperCase();
@@ -40,6 +45,7 @@ export default function StockAnalysisPage() {
   useEffect(() => {
     if (analysis.data) remember(analysis.data);
   }, [analysis.data]);
+  // An explanation or watchlist confirmation belongs to the previous ticker only.
   useEffect(() => {
     explanation.reset();
     watch.reset();

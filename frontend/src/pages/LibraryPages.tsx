@@ -16,6 +16,7 @@ import {
 } from '../components/common/UI';
 import { CriteriaSummary, ScreenResults } from '../components/common/ScreenResults';
 
+/** Manage the signed-in user's live watchlist. Each addition must resolve to one unique ticker. */
 export function WatchlistPage() {
   const { user, demo } = useSession();
   const queryClient = useQueryClient();
@@ -26,6 +27,7 @@ export function WatchlistPage() {
     enabled: Boolean(user) && !demo,
   });
   const analyze = useMutation({ mutationFn: api.analyzeWatchlist });
+  /** After a successful edit, refresh the list and clear analysis of the old tickers. */
   function refresh() {
     queryClient.invalidateQueries({ queryKey: ['watchlist'] });
     analyze.reset();
@@ -144,6 +146,8 @@ export function WatchlistPage() {
     </>
   );
 }
+
+/** Load private screens in live mode. Reopening a screen passes only its criteria to the form. */
 export function SavedScreensPage() {
   const { user, demo } = useSession();
   const queryClient = useQueryClient();
@@ -223,6 +227,8 @@ export function SavedScreensPage() {
     </>
   );
 }
+
+/** Show recent stocks from this session. Fetch saved scans only for signed-in live users. */
 export function HistoryPage() {
   const { user, demo, recent } = useSession();
   const history = useQuery({

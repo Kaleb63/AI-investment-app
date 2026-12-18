@@ -14,6 +14,11 @@ from backend.services.stock_universe_service import stock_universe_service
 
 
 async def run_benchmark(sizes: list[int]) -> dict[str, Any]:
+    """Run live screens for a nonempty list of positive batch sizes.
+
+    Return timings and counts in request order. Skip sizes larger than
+    the available equity list. Calls may use the provider's request quota.
+    """
     largest_size = max(sizes)
     universe = await stock_universe_service.list_symbols(
         asset_type="equity",
