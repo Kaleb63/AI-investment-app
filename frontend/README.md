@@ -4,6 +4,13 @@ A complete React + TypeScript research interface for the existing FastAPI projec
 
 ## Start on Windows
 
+For your own holdings, launch **Aether Desktop.cmd** in the parent folder.
+It opens a Windows profile at **Portfolio → Overview**. Review and save a
+local CSV snapshot there. Personal mode keeps imported holdings separate from
+the Plaid and demo portfolios. See the [personal workspace guide](../README.md#personal-windows-workspace).
+The regular launcher opens the demo dashboard. Both launchers skip email and
+password prompts, and old `/login` links redirect to the dashboard.
+
 Double-click `Start-Aether.cmd` in the parent `AI-investment-app` folder. It
 prepares and starts both the backend and frontend, then opens the browser. The
 enclosing `aether` folder also has a `Start-Aether.cmd` shortcut on this computer.
@@ -45,18 +52,17 @@ cd ..
 
 If port 8000 is occupied by an incompatible application, stop it from its own terminal first. Follow the root README if Python dependencies or the database have not yet been initialized. Live market data requires `FINNHUB_API_KEY`; AI features require `OPENAI_API_KEY`; account connections also require Plaid credentials and encryption configuration in the root `.env`. The simulated demo portfolio needs no external provider credentials.
 
-Check `http://127.0.0.1:8000/docs` for `/auth/login`, `/screen`, `/ai_screen`, `/demo/portfolio_analysis`, `/watchlist`, `/saved_screens`, and `/scan_history`. A root health response only proves that the server is reachable; it does not prove that all providers are configured.
+Check `http://127.0.0.1:8000/docs` for `/screen`, `/ai_screen`, `/demo/portfolio_analysis`, `/watchlist`, `/saved_screens`, and `/scan_history`. The local Windows API also provides `/auth/windows-session` and `/personal/holdings`. A successful health check confirms the server is reachable. Provider configuration is checked separately.
 
 ## What is implemented
 
 - **Dashboard:** portfolio summary, real backend allocation values, holdings, research shortcuts, and recent analysis from the current browser session.
 - **Stock research:** ticker search, quote, deterministic score, category weights, metrics, backend reasons, separate on-demand AI interpretation, and historical return/volatility/moving-average statistics.
-- **Screener:** optional numeric criteria, custom ticker lists or a bounded U.S. equity universe, input validation, sortable matches, rejected criteria, missing-data explanations, summary counts, and saved criteria for signed-in accounts.
+- **Screener** supports optional numeric criteria, custom ticker lists or a bounded U.S. equity universe, input validation, sortable matches, rejection reasons, missing-data explanations, summary counts and saved criteria in the desktop profile.
 - **AI search:** natural-language input, interpreted criteria, reusable screening results, and partial AI-explanation error handling.
-- **Portfolio and holdings:** Plaid Link, public-token exchange, allocation chart, sector percentage bars, concentration measures, equity scores, and optional AI insights.
-- **Account:** registration, login, logout, and expired-session handling. Private views require a signed-in account; the backend enforces authorization.
-- **Library:** watchlist add/remove/analyze, saved-screen create/load/delete, account scan history, and session-only recent stock analysis.
-- **Settings:** live/demo switch, server connectivity, account status, connection listing/removal, and an explanation of the research approach.
+- **Portfolio and holdings** open your local snapshot on desktop. Choose **Settings → Use connected portfolio** for a separate Plaid portfolio with allocation charts, concentration measures, equity scores and optional AI insights.
+- **Library** shows recently viewed stocks in this tab. Your Windows profile also provides watchlists, saved screens and scan history in live research.
+- **Settings** lets you switch data modes, check the server, manage connections, choose a portfolio source and close your profile.
 - **Shared behavior:** mobile navigation drawer, keyboard focus states, reduced-motion support, loading/empty/error states, request cancellation and timeouts, missing values as N/A, route-level code splitting, and unknown-route handling.
 
 ## Honest boundaries
@@ -68,7 +74,7 @@ Check `http://127.0.0.1:8000/docs` for `/auth/login`, `/screen`, `/ai_screen`, `
 - Cash and ETFs show “Not analyzed” rather than an equity score.
 - The historical endpoint provides summary statistics, not a candle/price series. The frontend displays those real statistics without inventing a price chart.
 - The backend stores stock-analysis history internally but exposes no read endpoint for it. Recent stock analysis is therefore labeled “this browser session only.” Scan history uses the existing backend endpoint.
-- The bearer token is held in memory, not localStorage. Refreshing the page signs the user out. Persisted watchlists/screens remain in the backend. Changing data mode and signing out clear cached private results.
+- The desktop bearer token stays in memory. The tab uses a rotating code to resume the profile on reload with the local snapshot selected. Changing data mode or closing the profile clears cached results. **Close profile** also revokes the session and returns to demo mode. Reopen Aether Desktop after expiry.
 - “Remove saved connection” deletes the app’s stored connection using the existing backend endpoint. It does not claim to revoke permissions at the institution.
 - Real provider access depends on Finnhub, OpenAI, and Plaid configuration and plan permissions. The browser tests replace those services; no real brokerage account or financial credentials were used.
 
@@ -131,7 +137,8 @@ All paths below are relative to this `frontend` folder.
 | `src/vite-env.d.ts`                          | Type declarations for Vite environment variables.                                            |
 | `src/main.tsx`                               | Starts React and its shared providers.                                                       |
 | `src/App.tsx`                                | URL routes, lazy page imports, and page reset when account/data mode changes.                |
-| `src/context/Session.tsx`                    | In-memory login state, live/demo mode, and recent session research.                          |
+| `src/context/Session.tsx`                    | Desktop profile, data mode, portfolio source, and recent research.                           |
+| `src/context/windowsSession.ts`              | One-time launcher code exchange, tab reload and revocation.                                  |
 | `src/types/api.ts`                           | TypeScript response shapes derived from backend schemas/routes.                              |
 | `src/api/client.ts`                          | Shared Fetch client, readable errors, cancellation, timeout, and authorization.              |
 | `src/api/services.ts`                        | Named methods for actual backend endpoints and key compatibility checks.                     |
@@ -140,7 +147,7 @@ All paths below are relative to this `frontend` folder.
 | `src/utils/format.ts`                        | Consistent currency, percentage, number, date, ticker, and criteria handling.                |
 | `src/styles/index.css`                       | Tailwind import, design tokens, theme, layouts, responsive rules, and motion preferences.    |
 | `src/components/layout/AppLayout.tsx`        | Shared sidebar, accessible mobile drawer, header, search, and server status.                 |
-| `src/components/common/UI.tsx`               | Page headers, panels, badges, loading/errors/empty states, account gate, and error boundary. |
+| `src/components/common/UI.tsx`               | Page headers, panels, badges, loading and error states, and library access instructions.     |
 | `src/components/common/IntelligenceCore.tsx` | Decorative SVG rings inspired by the theme reference.                                        |
 | `src/components/common/StockSearch.tsx`      | Ticker validation and navigation to the common stock detail route.                           |
 | `src/components/common/PortfolioViews.tsx`   | Reusable holdings table, allocation donut, and sector bars.                                  |
@@ -153,7 +160,6 @@ All paths below are relative to this `frontend` folder.
 | `src/pages/AISearchPage.tsx`                 | Natural-language form and transparent query-to-results flow.                                 |
 | `src/pages/PortfolioPage.tsx`                | Portfolio overview and holdings routes using the same source data.                           |
 | `src/pages/LibraryPages.tsx`                 | Watchlist, saved-screen, and research-history pages.                                         |
-| `src/pages/LoginPage.tsx`                    | Sign-in and registration forms.                                                              |
 | `src/pages/SettingsPage.tsx`                 | Session, mode, connection management, connectivity, and methodology.                         |
 | `src/pages/NotFoundPage.tsx`                 | Helpful fallback for unrecognized URLs.                                                      |
 | `vitest.config.ts`                           | Unit test runner configuration.                                                              |
@@ -179,9 +185,9 @@ $env:PLAYWRIGHT_CHANNEL = 'chrome'
 npm run test:e2e
 ```
 
-The browser suite checks desktop and mobile behavior, demo fallback, genuine-zero versus missing metrics, stable deterministic results after AI errors, optional screen criteria, sorting, interpreted AI criteria, watchlist CRUD, saved criteria, account history, sign-out, registration, Plaid public-token exchange, rate-limit recovery, deep links, and keyboard dismissal of the mobile menu. Browser API responses are controlled fixtures so the suite never creates real accounts or brokerage connections.
+The browser suite checks desktop and mobile navigation, demo fallback, research tools, the old login redirect, guest privacy, profile closure and expiry, holdings import, the library, and optional Plaid token exchange. Tests use mocked responses and never create real accounts or brokerage connections.
 
-For manual verification: open the dashboard; visit AAPL from Holdings; run the sample screener and expand the rejected MSFT result; try the guided AI search; resize to a phone-sized window and open the menu. Switch to live research after restarting/configuring the backend, then sign in to test private data.
+To check the browser workspace, open the dashboard, visit AAPL from Holdings, run the sample screener and try the guided AI search. Resize to a phone-sized window and open the menu. To check private access, launch **Aether Desktop.cmd**, open Watchlist, then use **Settings → Close profile** and verify the demo returns.
 
 ## Build and deploy
 

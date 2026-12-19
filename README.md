@@ -7,9 +7,63 @@ OpenAI API only to translate or explain structured financial evidence.
 
 ## Start Aether
 
+### Personal Windows workspace
+
+Double-click [Aether Desktop.cmd](Aether%20Desktop.cmd). It opens Aether in an
+Edge or Chrome app window, falling back to your default browser. The same local
+servers power both launchers. No separate Aether password or brokerage credentials
+are needed for local holdings. Anyone using your unlocked Windows account can open
+this profile. Use **Settings → Close profile** to return this window to the demo.
+Lock Windows before stepping away.
+
+1. Open **Portfolio → Overview**. Choose **Upload CSV** or **Type holdings**.
+2. Enter one stock or ETF per row using the following format. The third column
+   is the optional USD price per share on your snapshot date.
+
+```csv
+Ticker,Shares,Price
+EXAMPLE,2.5,10.00
+OTHER,4,
+```
+
+3. Choose the date, preview the import and verify share quantities. **Save snapshot**
+   replaces the previous snapshot. The total excludes cash and is unavailable
+   if any price is missing. Prices and shares only change when you replace the snapshot.
+4. For a [Robinhood activity report](https://robinhood.com/us/en/support/articles/finding-your-reports-and-statements/),
+   export one account's complete history starting from zero positions. Only simple
+   stock and ETF buys and sells are supported. Check the reconstructed quantities
+   against Robinhood. Historical transaction prices do not value current holdings.
+   For splits, transfers, options or complex history, enter current stock and ETF
+   positions directly. CSV limits are 1 MiB, 10,000 rows and 500 open positions.
+5. **Manual trade draft** lets you review a side, symbol and share quantity.
+   The link opens only the symbol on Robinhood. Enter and verify all order details
+   there yourself. Aether cannot send, prefill, authorize or execute orders.
+
+The same profile opens your watchlist, saved screens and scan history in live
+research. To view a separate Plaid portfolio, choose **Settings → Use connected
+portfolio**. New windows and page reloads default to your local snapshot.
+
+The launcher uses a short-lived, single-use code for a dedicated local profile.
+Data from existing email accounts stays separate. Access tokens stay in memory and a
+rotating code in session storage lets the current tab reload while its session is
+valid. Reopen the desktop launcher after expiry or a server restart. Personal mode
+requires Windows, local development settings, SQLite and the default loopback URLs.
+It saves the reviewed positions and profile ID under `%LOCALAPPDATA%\Aether`,
+encrypted with Windows DPAPI and scoped to this project location. Keep the original
+CSV as your backup. Moving the project or switching Windows accounts creates a
+separate profile. **Remove snapshot** only removes the saved local positions.
+Importing does not contact a brokerage, quote service or AI provider. Other
+research tools can still use their configured providers when you use them.
+
+### Regular browser workspace
+
 On Windows, double-click **Start-Aether.cmd** in this folder. You can also run
 `.\Start-Aether.cmd` from PowerShell. If you have the enclosing `aether` folder,
 its **Start-Aether.cmd** works too.
+
+The browser opens the demo dashboard directly. You can switch to live public
+research without an account. Old `/login` bookmarks open the dashboard.
+Use **Aether Desktop.cmd** to open your private library and portfolio.
 
 The first launch creates the Python environment, installs backend and frontend
 dependencies, and creates a local `.env` with random secret keys if one does not
@@ -31,8 +85,8 @@ You can also run `.\Stop-Aether.cmd` from PowerShell.
 
 The demo portfolio uses the running backend without external credentials.
 Live quotes, stock research, and screening require `FINNHUB_API_KEY`; AI search
-and explanations require `OPENAI_API_KEY`. Brokerage connections require a
-signed-in account plus Plaid credentials and `PLAID_ENCRYPTION_KEY`. Add provider
+and explanations require `OPENAI_API_KEY`. Optional brokerage connections in
+the desktop profile require Plaid credentials and `PLAID_ENCRYPTION_KEY`. Add provider
 credentials to `.env`, then restart Aether. The frontend's
 `VITE_API_BASE_URL` is public configuration and must never contain credentials.
 Successful connectivity does not imply that these external services are
@@ -146,7 +200,14 @@ migrations when working with a database whose schema needs an upgrade.
 
 Open `http://127.0.0.1:8000/docs` for interactive API documentation.
 
-## Authentication flow
+## Private API access
+
+The Windows development API with local SQLite exposes only `POST /auth/windows-session`,
+`POST /auth/windows-session/end` and `GET /auth/me` for profile access. The
+launcher and frontend handle these requests. Password routes are disabled and
+private requests require an active desktop session.
+
+Other API deployments retain the password flow for direct API clients.
 
 1. Call `POST /auth/register` with an email and a password of at least 12
    characters.
