@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import snapshot from '../src/data/demo.json' with { type: 'json' };
 const analysis = snapshot.screen.matching_stocks[0];
-const user = { id: 'test-user', email: 'research@example.test', created_at: '2026-01-01' };
+const launchCode = 'a'.repeat(43);
+const resumeCode = 'b'.repeat(43);
 const result = {
   ...snapshot.screen,
   performance: {
@@ -35,6 +36,7 @@ async function setup(page: Page) {
           'access-control-allow-methods': '*',
         },
       });
+    expect(['/auth/login', '/auth/register', '/auth/token']).not.toContain(path);
     if (path === '/') body = { message: 'Investment app backend is running' };
     else if (path === '/demo/portfolio_analysis') {
       status = 404;
@@ -86,9 +88,23 @@ async function setup(page: Page) {
         results: result,
         explanation_errors: { AAPL: 'AI explanation unavailable' },
       };
-    else if (path === '/auth/register' || path === '/auth/me') body = user;
-    else if (path === '/auth/login') body = { access_token: 'test-token', token_type: 'bearer' };
-    else if (path === '/portfolio_analysis') body = { ...snapshot.portfolio, simulated: false };
+    else if (path === '/auth/windows-session') {
+      expect(route.request().postDataJSON()).toEqual({ code: launchCode });
+      body = { access_token: 'test-token', resume_code: resumeCode };
+    } else if (path === '/auth/windows-session/end') {
+      expect(route.request().postDataJSON()).toEqual({ code: resumeCode });
+      status = 204;
+    } else if (path === '/auth/me') {
+      expect(route.request().headers().authorization).toBe('Bearer test-token');
+      body = {
+        id: 'test-user',
+        email: 'test-user@windows.aether.invalid',
+        created_at: '2026-01-01',
+      };
+    } else if (path === '/personal/holdings') {
+      expect(route.request().headers().authorization).toBe('Bearer test-token');
+      status = 204;
+    } else if (path === '/portfolio_analysis') body = { ...snapshot.portfolio, simulated: false };
     else if (path === '/plaid/connections') body = [];
     else if (path === '/create_link_token') body = { link_token: 'link-test' };
     else if (path === '/exchange_public_token')
@@ -151,14 +167,16 @@ async function nav(page: Page, name: string) {
 async function live(page: Page) {
   await page.getByRole('button', { name: 'Demo mode', exact: true }).click();
 }
-async function signIn(page: Page) {
-  await page.goto('/login');
-  await page.getByLabel('Email address').fill(user.email);
-  await page.getByLabel('Password', { exact: true }).fill('test-password-123');
-  await page.locator('form').getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(
-    page.getByRole('heading', { name: 'A clearer view of your investments.' }),
-  ).toBeVisible();
+async function openDesktop(page: Page) {
+  await page.goto('/#aether-launch=' + launchCode);
+  await expect(page.getByRole('button', { name: 'Live research', exact: true })).toBeVisible();
+  await expect(page).toHaveURL('/');
+}
+async function expectNoSignIn(page: Page) {
+  await expect(page.locator('a[href="/login"], input[type="password"]')).toHaveCount(0);
+  await expect(page.getByText(/sign[ -]?in|log[ -]?in|register|create (an )?account/i)).toHaveCount(
+    0,
+  );
 }
 
 test('dashboard, simulated holdings, stock research and responsive layout', async ({
@@ -255,9 +273,9 @@ test('natural-language search displays interpreted criteria and partial explanat
   await expect(page.getByText(/Some AI explanations were unavailable/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'AAPL', exact: true })).toBeVisible();
 });
-test('authenticated watchlist, saved screens, history and sign-out', async ({ page }) => {
+test('Windows profile opens the library and closing it revokes access', async ({ page }) => {
   const failures = await setup(page);
-  await signIn(page);
+  await openDesktop(page);
   await nav(page, 'Watchlist');
   await page.getByLabel('Ticker to add').fill('aapl');
   await page.getByRole('button', { name: 'Add ticker', exact: true }).click();
@@ -276,9 +294,31 @@ test('authenticated watchlist, saved screens, history and sign-out', async ({ pa
   await nav(page, 'Research history');
   await expect(page.getByRole('link', { name: 'Reuse' })).toBeVisible();
   await nav(page, 'Settings');
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  const revoked = page.waitForResponse('http://127.0.0.1:8000/auth/windows-session/end');
+  await page.getByRole('button', { name: 'Close profile', exact: true }).click();
+  expect((await revoked).status()).toBe(204);
   await nav(page, 'Watchlist');
-  await expect(page.getByRole('heading', { name: 'Your watchlist, in one place' })).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('Aether Desktop.cmd');
+  await expect(page.getByLabel('Ticker to add')).toHaveCount(0);
+  await expectNoSignIn(page);
+  expect(failures).toEqual([]);
+});
+test('an expired desktop session returns to demo without a password prompt', async ({ page }) => {
+  const failures = await setup(page);
+  await page.route('http://127.0.0.1:8000/watchlist', (route) =>
+    route.fulfill({ status: 401, json: { error: { message: 'Session expired' } } }),
+  );
+  await openDesktop(page);
+  const revoked = page.waitForResponse('http://127.0.0.1:8000/auth/windows-session/end');
+  await nav(page, 'Watchlist');
+  await expect(page.getByRole('alert')).toContainText('Aether Desktop.cmd');
+  await expect(page.getByRole('button', { name: 'Demo mode', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Ticker to add')).toHaveCount(0);
+  expect((await revoked).status()).toBe(204);
+  await expectNoSignIn(page);
+  await page.reload();
+  await expect(page.getByRole('main')).toContainText('Aether Desktop.cmd');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   expect(failures).toEqual([]);
 });
 test('direct routes and mobile drawer keyboard dismissal', async ({ page }, info) => {
@@ -297,29 +337,55 @@ test('direct routes and mobile drawer keyboard dismissal', async ({ page }, info
     await expect(page.getByRole('button', { name: 'Open navigation' })).toBeFocused();
   }
 });
-test('registration validates password length and opens a private session', async ({ page }) => {
-  await setup(page);
+test('old login links open the dashboard and live guests stay outside private data', async ({
+  page,
+}) => {
+  const failures = await setup(page);
+  const unexpected: string[] = [];
+  page.on('request', (request) => {
+    const { origin, pathname } = new URL(request.url());
+    if (origin === 'http://127.0.0.1:8000' && !['/', '/demo/portfolio_analysis'].includes(pathname))
+      unexpected.push(pathname);
+  });
   await page.goto('/login');
-  await page.getByRole('button', { name: 'Create an account', exact: true }).click();
-  await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('minlength', '12');
-  await page.getByLabel('Email address').fill(user.email);
-  await page.getByLabel('Password', { exact: true }).fill('a-valid-test-password');
-  const registration = page.waitForRequest((request) => request.url().endsWith('/auth/register'));
-  await page.getByRole('button', { name: 'Create account', exact: true }).click();
-  expect((await registration).postDataJSON().email).toBe(user.email);
-  await expect(page.getByRole('button', { name: 'Live research', exact: true })).toBeVisible();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByText('$8,000.00', { exact: true })).toBeVisible();
+  await expectNoSignIn(page);
+  await live(page);
+  await expectNoSignIn(page);
+  for (const name of ['Overview', 'Holdings', 'Watchlist', 'Saved screens', 'Research history']) {
+    await nav(page, name);
+    await expect(page.locator('header')).toContainText(name);
+    await expect(page.getByRole('main')).toContainText('Aether Desktop.cmd');
+    await expectNoSignIn(page);
+  }
+  await nav(page, 'Settings');
+  await expect(page.getByRole('heading', { name: 'Data environment' })).toBeVisible();
+  await expectNoSignIn(page);
+  expect(unexpected).toEqual([]);
+  expect(failures).toEqual([]);
 });
 test('Plaid sends only its public token and institution metadata to the backend', async ({
   page,
 }) => {
   await setup(page);
+  const connections: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (['/portfolio_analysis', '/plaid/connections', '/create_link_token'].includes(path))
+      connections.push(path);
+  });
   await page.route('https://cdn.plaid.com/**', (route) =>
     route.fulfill({
       contentType: 'application/javascript',
       body: `window.Plaid = { create(options) { setTimeout(() => options.onLoad?.(), 0); return { open() { options.onSuccess('public-test-token', { institution: { institution_id: 'ins_test', name: 'Test institution' } }); }, exit() {}, destroy() {}, submit() {} }; } };`,
     }),
   );
-  await signIn(page);
+  await openDesktop(page);
+  await nav(page, 'Settings');
+  await expect(page.getByText('Local snapshot', { exact: true })).toBeVisible();
+  expect(connections).toEqual([]);
+  await page.getByRole('button', { name: 'Use connected portfolio', exact: true }).click();
   await nav(page, 'Overview');
   const create = page.waitForRequest((request) => request.url().endsWith('/create_link_token'));
   await page.getByRole('button', { name: 'Connect investment account' }).click();
@@ -334,6 +400,11 @@ test('Plaid sends only its public token and institution metadata to the backend'
     institution_name: 'Test institution',
   });
   await expect(page.getByText('Account connected. Your holdings are refreshing.')).toBeVisible();
+  await nav(page, 'Settings');
+  await page.getByRole('button', { name: 'Use local snapshot', exact: true }).click();
+  await nav(page, 'Overview');
+  await expect(page.getByText('Import Robinhood holdings')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Connect investment account' })).toHaveCount(0);
 });
 test('backend errors are visible and a retry recovers without changing data mode', async ({
   page,

@@ -1,4 +1,4 @@
-param([switch]$NoBrowser)
+param([switch]$NoBrowser, [switch]$Desktop)
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = $PSScriptRoot
@@ -103,6 +103,9 @@ function Ensure-BackendEnvironment {
             'APP_ENV=development'
             "SECRET_KEY=$secret"
             "PLAID_ENCRYPTION_KEY=$encryptionKey"
+            'PLAID_ENV=sandbox'
+            'PLAID_CLIENT_ID='
+            'PLAID_SECRET='
             'DEMO_MODE=true'
             'AUTO_CREATE_DATABASE=true'
         ) | Set-Content -LiteralPath $environmentPath -Encoding Ascii
@@ -155,8 +158,6 @@ function Test-Backend {
         if ($health.status -ne 'healthy') { return $false }
         $schema = Invoke-RestMethod -Uri "$backendUrl/openapi.json" -TimeoutSec 2
         $requiredRoutes = @{
-            '/auth/login' = 'post'
-            '/auth/register' = 'post'
             '/auth/me' = 'get'
             '/analysis/{ticker}' = 'get'
             '/screen' = 'post'
@@ -169,6 +170,20 @@ function Test-Backend {
             '/saved_screens' = 'get'
             '/scan_history' = 'get'
         }
+        # Reject an older Windows backend even when the browser launcher reuses it.
+        if ($Desktop -or $schema.paths.PSObject.Properties['/auth/windows-session']) {
+            if ($schema.components.securitySchemes.AccessToken.scheme -ne 'bearer') {
+                return $false
+            }
+            # Older APIs ignore these flags and only remove the local connection.
+            if ($schema.paths.'/create_link_token'.post.parameters.name -notcontains 'robinhood' -or
+                $schema.paths.'/plaid/connections/{connection_id}'.delete.parameters.name -notcontains 'revoke') {
+                return $false
+            }
+            $requiredRoutes['/auth/windows-session'] = 'post'
+            $requiredRoutes['/auth/windows-session/end'] = 'post'
+            $requiredRoutes['/personal/holdings'] = 'get'
+        }
         foreach ($route in $requiredRoutes.Keys) {
             $path = $schema.paths.PSObject.Properties[$route]
             if (-not $path -or -not $path.Value.PSObject.Properties[$requiredRoutes[$route]]) {
@@ -179,6 +194,55 @@ function Test-Backend {
     } catch {
         return $false
     }
+}
+
+# Check both process trees before handing a one-use launch code to the browser.
+# A matching page title on an unrelated local server is insufficient.
+function Assert-AetherServiceOwner {
+    param([string]$Name, [int]$Port)
+    $listener = Get-NetTCPConnection -State Listen -LocalAddress '127.0.0.1' -LocalPort $Port
+    $processId = $listener.OwningProcess
+    for ($depth = 0; $depth -lt 8 -and $processId; $depth++) {
+        $proc = Get-CimInstance Win32_Process -Filter "ProcessId = $processId"
+        if (-not $proc) { break }
+        foreach ($record in $script:ownedProcesses) {
+            if ($record.name -eq $Name -and $record.pid -eq $proc.ProcessId -and
+                $record.startedUtcTicks -eq $proc.CreationDate.ToUniversalTime().Ticks -and
+                $record.executablePath -eq $proc.ExecutablePath -and
+                $record.commandLine -eq $proc.CommandLine) {
+                return
+            }
+        }
+        $processId = $proc.ParentProcessId
+    }
+    throw "The $Name on port $Port was not started from this Aether folder. Close it before opening Aether Desktop."
+}
+
+function Open-AetherDesktop {
+    Assert-AetherServiceOwner 'backend' 8000
+    Assert-AetherServiceOwner 'frontend' 3000
+    # The ticket never enters an HTTP URL, server log, saved shortcut or process record.
+    Push-Location -LiteralPath $projectRoot
+    try {
+        $code = & $pythonPath -c 'from backend.services.windows_profile import windows_profile; print(windows_profile().launch())'
+        if ($LASTEXITCODE -ne 0 -or $code -notmatch '^[a-zA-Z0-9_-]{43}$') {
+            throw 'Could not prepare your Windows profile. Check local database and Windows account access.'
+        }
+    } finally {
+        Pop-Location
+    }
+    $address = "$frontendUrl/portfolio#aether-launch=$code"
+    foreach ($candidate in @(
+        "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+        "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+        "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+    )) {
+        if (Test-Path -LiteralPath $candidate) {
+            Start-Process -FilePath $candidate -ArgumentList "--app=$address"
+            return
+        }
+    }
+    Start-Process $address
 }
 
 function Test-Frontend {
@@ -213,7 +277,7 @@ function Wait-ForService {
 
 if (Test-PortInUse 8000) {
     if (-not (Test-Backend)) {
-        throw 'Port 8000 is occupied by a server that does not expose this app''s current API. Stop that server from its own terminal, then run Start-App.ps1 again.'
+        throw 'Port 8000 is serving another API or an older version of Aether. For an older Aether session, run Stop-Aether.cmd and launch again.'
     }
     Write-Host "Reusing the compatible backend at $backendUrl"
 } else {
@@ -248,7 +312,9 @@ Write-Host "Aether is ready: $frontendUrl"
 Write-Host "Backend documentation: $backendUrl/docs"
 Write-Host "Logs: $localDirectory"
 Write-Host 'Run Stop-Aether.cmd to stop services started by this launcher.'
-if (-not $NoBrowser) {
+if ($Desktop -and -not $NoBrowser) {
+    Open-AetherDesktop
+} elseif (-not $NoBrowser) {
     try { Start-Process $frontendUrl } catch {
         Write-Warning "Could not open a browser automatically. Open $frontendUrl yourself."
     }

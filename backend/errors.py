@@ -67,10 +67,17 @@ def register_error_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(RequestValidationError)
-    async def validation_error_handler(_request: Request, exc: RequestValidationError):
+    async def validation_error_handler(request: Request, exc: RequestValidationError):
         """Return field errors without the validator context, which can contain exceptions."""
         safe_errors = []
         for error in exc.errors():
+            if request.url.path == "/exchange_public_token":
+                safe_errors.append({"loc": ["body"], "msg": "Invalid Plaid Link response"})
+                break
+            if request.url.path.startswith(("/personal/", "/auth/windows-session")):
+                # A validation error must never echo a file, account details or launch secret.
+                safe_errors.append({"loc": ["body"], "msg": "Invalid desktop request"})
+                break
             safe_errors.append({key: value for key, value in error.items() if key != "ctx"})
         return JSONResponse(
             status_code=422,

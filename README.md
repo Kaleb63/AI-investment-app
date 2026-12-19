@@ -16,6 +16,42 @@ are needed for local holdings. Anyone using your unlocked Windows account can op
 this profile. Use **Settings → Close profile** to return this window to the demo.
 Lock Windows before stepping away.
 
+#### Connect Robinhood through Plaid
+
+1. In the backend's local `.env` file, use `PLAID_ENV=production` and fill in
+   `PLAID_CLIENT_ID` and `PLAID_SECRET` with your production credentials. Keep
+   `APP_ENV=development` for the desktop and preserve the launcher's existing
+   `PLAID_ENCRYPTION_KEY`. Keep provider keys private. See the
+   [Plaid Dashboard](https://dashboard.plaid.com/) for US Investments access and
+   check [subscription billing](https://plaid.com/docs/account/billing/) before linking.
+2. After changing `.env`, run **Stop-Aether.cmd** and then **Aether Desktop.cmd**.
+   In **Portfolio → Overview**, choose **Connect Robinhood**. Aether checks whether
+   Plaid lists Robinhood for your production app's US Investments request.
+3. Choose **Continue with Plaid**, search for **Robinhood** and authorize only
+   the accounts you want. Allow the sign-in popup. Sign in through Robinhood's
+   authorization flow. Never enter a brokerage password or MFA code in Aether.
+   Link each account once. A connection can include multiple accounts.
+4. Compare the positions in **Holdings** with Robinhood. The first sync can take
+   time. **Refresh holdings** reads what Plaid has available. The dashboard and
+   portfolio check on open and every 30 minutes while visible in an active session.
+   The displayed time is when Aether checked Plaid. [Plaid usually updates
+   positions overnight on market days](https://plaid.com/docs/investments/).
+
+Aether requests only the Investments product. It stores the encrypted Plaid
+access token and connection metadata in the local database. It sends equity
+tickers to Finnhub for automatic analysis. AI interpretation requires a separate
+click and is unavailable for partial results. Missing position values and
+explicit non-USD amounts stay unavailable. Partial totals cover priced holdings
+from the connections that responded.
+
+Linked production profiles open the connected portfolio on launch or reload.
+**Settings → Use local snapshot** switches this window back to offline positions.
+To revoke a link, choose **Settings → Use connected portfolio** if needed, then
+**Disconnect from Plaid**. Aether [removes the Item at Plaid](https://plaid.com/docs/api/items/#itemremove)
+before deleting the local connection. Your separate CSV snapshot remains intact.
+
+#### Import a local snapshot
+
 1. Open **Portfolio → Overview**. Choose **Upload CSV** or **Type holdings**.
 2. Enter one stock or ETF per row using the following format. The third column
    is the optional USD price per share on your snapshot date.
@@ -41,7 +77,7 @@ OTHER,4,
 
 The same profile opens your watchlist, saved screens and scan history in live
 research. To view a separate Plaid portfolio, choose **Settings → Use connected
-portfolio**. New windows and page reloads default to your local snapshot.
+portfolio**. Without a production link, new windows open the local snapshot.
 
 The launcher uses a short-lived, single-use code for a dedicated local profile.
 Data from existing email accounts stays separate. Access tokens stay in memory and a
@@ -227,7 +263,9 @@ Every database query for a private resource is scoped to the authenticated user.
 | `GET /analysis/{ticker}` | Score a single equity |
 | `GET /historical/{ticker}` | Historical return and volatility statistics |
 | `POST /create_link_token` | Start authenticated Plaid Link flow |
+| `POST /create_link_token?robinhood=true` | Check US Investments coverage and start production Link for Robinhood |
 | `POST /exchange_public_token` | Encrypt and persist a Plaid connection |
+| `DELETE /plaid/connections/{id}?revoke=true` | Revoke the Plaid Item and remove its local token. Omitting the flag removes only the local record. |
 | `GET /portfolio_analysis` | Analyze a user's connected portfolio |
 | `GET /watchlist/analysis` | Analyze a user's watchlist |
 | `GET /demo/portfolio_analysis` | Run a clearly marked simulated portfolio |

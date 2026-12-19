@@ -9,8 +9,8 @@ class PortfolioHolding(BaseModel):
     asset_type: str = Field(alias="type")
     shares: float | None
     price: float | None
-    value: float
-    weight: float = 0
+    value: float | None
+    weight: float | None = None
     sector: str | None = None
     analysis: dict[str, Any] | None = None
 
@@ -25,12 +25,14 @@ class LargestPosition(BaseModel):
 
 class PortfolioSummary(BaseModel):
     simulated: bool = False
-    total_value: float
+    failed_connections: int = Field(default=0, ge=0)
+    unpriced_positions: int = Field(default=0, ge=0)
+    total_value: float | None
     position_count: int
     largest_position: LargestPosition | None
-    top_3_concentration: float
-    top_5_concentration: float
-    concentration_hhi: float
+    top_3_concentration: float | None
+    top_5_concentration: float | None
+    concentration_hhi: float | None
     effective_position_count: float | None
     asset_type_allocation: dict[str, float]
     sector_allocation: dict[str, float]

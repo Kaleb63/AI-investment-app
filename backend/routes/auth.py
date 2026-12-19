@@ -16,6 +16,7 @@ from backend.services.security_service import (
 )
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
+password_router = APIRouter(prefix="/auth", tags=["authentication"])
 
 
 def _authenticate(db: Session, email: str, password: str) -> User:
@@ -30,7 +31,7 @@ def _authenticate(db: Session, email: str, password: str) -> User:
 
 # Save the normalized email and password hash, then return the account details.
 # A duplicate email rolls back the write and returns 409.
-@router.post(
+@password_router.post(
     "/register",
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
@@ -49,14 +50,14 @@ def register(request: RegisterRequest, db: Session = Depends(get_db)):
 
 
 # Accept email and password as JSON and issue a bearer token for an active account.
-@router.post("/login", response_model=TokenResponse, summary="Sign in with JSON")
+@password_router.post("/login", response_model=TokenResponse, summary="Sign in with JSON")
 def login(request: LoginRequest, db: Session = Depends(get_db)):
     user = _authenticate(db, request.email, request.password)
     return TokenResponse(access_token=create_access_token(user.id))
 
 
 # Issue a bearer token using the email in the form's username field and the password.
-@router.post("/token", response_model=TokenResponse, summary="OAuth2 password sign-in")
+@password_router.post("/token", response_model=TokenResponse, summary="OAuth2 password sign-in")
 def token(
     form: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
@@ -66,6 +67,6 @@ def token(
 
 
 # Return the account identified by the bearer token. Missing or invalid tokens yield 401.
-@router.get("/me", response_model=UserResponse, summary="Get the signed-in user")
+@router.get("/me", response_model=UserResponse, summary="Get the current profile")
 def me(user: User = Depends(get_current_user)):
     return user

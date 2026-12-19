@@ -1,33 +1,74 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
 import { Sparkles } from 'lucide-react';
 import { api } from '../api/services';
-import { getPortfolio } from '../data/demo';
 import { useSession } from '../context/Session';
 import { currency, number, percent } from '../utils/format';
-import { Allocation, HoldingsTable } from '../components/common/PortfolioViews';
+import {
+  Allocation,
+  HoldingsTable,
+  PlaidStatus,
+  PortfolioAccess,
+  usePortfolioQuery,
+} from '../components/common/PortfolioViews';
 import { ConnectPortfolio } from '../components/common/ConnectPortfolio';
-import { Badge, Empty, ErrorState, Loading, PageHeader, Panel } from '../components/common/UI';
+import { PersonalHoldings } from '../components/common/PersonalHoldings';
+import { Badge, ErrorState, Loading, PageHeader, Panel } from '../components/common/UI';
 
 /**
- * Share the portfolio between the overview and holdings routes. Live data
- * requires sign-in. Insights make a separate server request even in demo mode,
- * so a missing explanation leaves the original figures visible.
+ * Share the portfolio between the overview and holdings routes. Keep local
+ * snapshots separate from the server's demo and connected portfolio analysis.
  */
 export default function PortfolioPage() {
-  const { demo, setDemo, user } = useSession();
+  const { demo, user, portfolioSource, setPrivatePortfolio } = useSession();
   const holdingsOnly = useLocation().pathname === '/holdings';
-  const result = useQuery({
-    queryKey: ['portfolio', demo, user?.id],
-    queryFn: ({ signal }) => getPortfolio(demo, signal),
-    enabled: demo || Boolean(user),
-  });
+  const { result, portfolio, partial } = usePortfolioQuery();
   const insights = useMutation({ mutationFn: () => api.portfolio(demo, true) });
-  const portfolio = result.data?.portfolio;
+  if (portfolioSource === 'snapshot') {
+    return (
+      <>
+        <PageHeader
+          eyebrow="WINDOWS PROFILE / PERSONAL PORTFOLIO"
+          title="Your Robinhood portfolio"
+          description="Keep your holdings updated through Plaid or import a local snapshot. Aether cannot place trades."
+        />
+        <Panel className="mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 pad">
+            <div className="min-w-0 flex-[1_1_26rem]">
+              <h2>
+                Robinhood via Plaid <Badge>Read-only</Badge>
+              </h2>
+              <p className="muted small mt-2">
+                {user?.plaid_robinhood_connected
+                  ? 'Your linked holdings stay separate from this snapshot.'
+                  : 'Search for Robinhood in Plaid and select your accounts. Aether never asks for your Robinhood password. Plaid fees may apply to your plan.'}
+              </p>
+              <p className="muted small mt-1">
+                Aether checks holdings when you open it and sends stock tickers to Finnhub for
+                analysis.
+              </p>
+            </div>
+            {user?.plaid_robinhood_connected ? (
+              <button className="button primary" onClick={() => setPrivatePortfolio('connected')}>
+                View connected holdings
+              </button>
+            ) : (
+              <ConnectPortfolio robinhood />
+            )}
+          </div>
+        </Panel>
+        <PersonalHoldings />
+      </>
+    );
+  }
   return (
     <>
       <PageHeader
-        eyebrow="PORTFOLIO INTELLIGENCE"
+        eyebrow={
+          user?.plaid_robinhood_connected && !demo
+            ? 'ROBINHOOD LINKED · PLAID'
+            : 'PORTFOLIO INTELLIGENCE'
+        }
         title={holdingsOnly ? 'Every position. One perspective.' : 'See the bigger picture.'}
         description={
           holdingsOnly
@@ -37,34 +78,24 @@ export default function PortfolioPage() {
         actions={
           demo ? (
             <Badge>Demo portfolio · simulated data</Badge>
-          ) : user ? (
+          ) : user?.plaid_robinhood_connected ? (
+            <Link to="/settings" className="button secondary">
+              Manage connections
+            </Link>
+          ) : portfolioSource === 'connected' ? (
             <ConnectPortfolio />
           ) : undefined
         }
       />
-      {!demo && !user ? (
-        <Panel>
-          <Empty
-            title="Bring your portfolio into focus"
-            text="Sign in to connect an investment account securely through Plaid, or explore a simulated portfolio."
-            action={
-              <div className="flex gap-3">
-                <Link className="button primary" to="/login">
-                  Sign in to connect
-                </Link>
-                <button className="button secondary" onClick={() => setDemo(true)}>
-                  Try demo portfolio
-                </button>
-              </div>
-            }
-          />
-        </Panel>
+      <PlaidStatus result={result} />
+      {!portfolioSource ? (
+        <PortfolioAccess />
       ) : result.isPending ? (
         <Loading text="Retrieving holdings and portfolio analysis…" />
       ) : result.isError ? (
         <>
           <ErrorState error={result.error} retry={() => result.refetch()} />
-          {user && (
+          {portfolioSource === 'connected' && !user?.plaid_robinhood_connected && (
             <p className="notice">
               If you have not connected an account, use “Connect investment account” above to get
               started.
@@ -77,19 +108,21 @@ export default function PortfolioPage() {
             <>
               <div className="stat-grid">
                 <div className="stat-card">
-                  <span>Portfolio value</span>
+                  <span>{partial ? 'Partial portfolio value' : 'Portfolio value'}</span>
                   <strong>{currency(portfolio.total_value)}</strong>
                   <small>{demo ? 'Simulated holdings' : 'Connected holdings'}</small>
                 </div>
                 <div className="stat-card">
                   <span>Positions</span>
                   <strong>{portfolio.position_count}</strong>
-                  <small>Total assets in portfolio</small>
+                  <small>{partial ? 'Reported positions' : 'Total assets in portfolio'}</small>
                 </div>
                 <div className="stat-card">
                   <span>Top 3 concentration</span>
                   <strong>{percent(portfolio.top_3_concentration)}</strong>
-                  <small>Share of total portfolio</small>
+                  <small>
+                    {partial ? 'Share of priced positions' : 'Share of total portfolio'}
+                  </small>
                 </div>
                 <div className="stat-card">
                   <span>Effective positions</span>
@@ -147,7 +180,12 @@ export default function PortfolioPage() {
                 actions={<Sparkles size={18} className="accent" />}
                 className="mt-6"
               >
-                {insights.isPending ? (
+                {partial ? (
+                  <p className="notice">
+                    Portfolio insights need all connections and position values. Refresh your
+                    holdings after checking the missing data.
+                  </p>
+                ) : insights.isPending ? (
                   <Loading text="Generating portfolio insights…" />
                 ) : insights.isError ? (
                   <ErrorState error={insights.error} retry={() => insights.mutate()} />

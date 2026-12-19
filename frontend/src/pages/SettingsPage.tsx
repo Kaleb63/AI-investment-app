@@ -8,11 +8,20 @@ import { Badge, Empty, ErrorState, Loading, PageHeader, Panel } from '../compone
 import { ConnectPortfolio } from '../components/common/ConnectPortfolio';
 
 /**
- * Check server reachability in either mode. Load connections only for signed-in
- * live users. After a removal, refresh connections and discard cached portfolios.
+ * Check server reachability in either mode. Only the connected Windows portfolio
+ * requests the user's private Plaid connection list.
  */
 export default function SettingsPage() {
-  const { demo, setDemo, user, signOut } = useSession();
+  const {
+    demo,
+    setDemo,
+    user,
+    closeProfile,
+    portfolioSource,
+    setPrivatePortfolio,
+    setRobinhoodConnected,
+  } = useSession();
+  const connected = portfolioSource === 'connected';
   const queryClient = useQueryClient();
   const health = useQuery({
     queryKey: ['health'],
@@ -23,11 +32,20 @@ export default function SettingsPage() {
   const connections = useQuery({
     queryKey: ['connections', user?.id],
     queryFn: ({ signal }) => api.connections(signal),
-    enabled: Boolean(user) && !demo,
+    enabled: connected,
   });
   const remove = useMutation({
-    mutationFn: api.removeConnection,
-    onSuccess: () => {
+    mutationFn: api.disconnectPlaid,
+    onSuccess: (_, id) => {
+      const remaining = connections.data?.filter((item) => item.id !== id);
+      if (remaining) {
+        queryClient.setQueryData(['connections', user?.id], remaining);
+        setRobinhoodConnected(
+          user?.plaid_environment === 'production' &&
+            remaining.some((item) => /robinhood/i.test(item.institution_name ?? '')),
+        );
+        if (remaining.length === 0) setPrivatePortfolio('snapshot');
+      }
       queryClient.invalidateQueries({ queryKey: ['connections'] });
       queryClient.removeQueries({ queryKey: ['portfolio'] });
     },
@@ -37,7 +55,7 @@ export default function SettingsPage() {
       <PageHeader
         eyebrow="WORKSPACE / SETTINGS"
         title="Make the workspace yours."
-        description="Manage your session, data environment, and connected investment accounts."
+        description="Choose your data environment and check the research server."
       />
       <div className="two-column">
         <Panel title="Data environment">
@@ -55,23 +73,19 @@ export default function SettingsPage() {
             </div>
           </div>
         </Panel>
-        <Panel title="Your session">
+        <Panel title="Workspace">
           <div className="pad">
-            <strong>{user?.email || 'Guest explorer'}</strong>
+            <strong>{user ? 'Windows profile' : 'Browser workspace'}</strong>
             <p className="muted small mb-4">
               {user
-                ? 'Your sign-in token is kept in memory. Refreshing the page ends the session.'
-                : 'Research public stocks, or sign in to access your private library.'}
+                ? 'Close your profile to return to the demo. Your saved data stays on this computer.'
+                : 'Double-click Aether Desktop.cmd to open your personal portfolio and library with your Windows profile.'}
             </p>
-            {user ? (
-              <button className="button secondary" onClick={signOut}>
+            {user && (
+              <button className="button secondary" onClick={closeProfile}>
                 <LogOut size={15} />
-                Sign out
+                Close profile
               </button>
-            ) : (
-              <Link className="button secondary" to="/login">
-                Sign in / create account
-              </Link>
             )}
           </div>
         </Panel>
@@ -107,13 +121,39 @@ export default function SettingsPage() {
         </div>
       </Panel>
       {user && !demo && (
+        <Panel title="Portfolio source" className="mt-6">
+          <div className="setting-row pad">
+            <div>
+              <strong>{connected ? 'Connected portfolio' : 'Local snapshot'}</strong>
+              <p className="muted small mb-4">
+                {connected
+                  ? 'Aether checks Plaid for holdings and sends equity tickers to Finnhub for analysis. Your local snapshot stays separate.'
+                  : 'Connect Robinhood or import a snapshot. Saved production connections open automatically next time.'}
+              </p>
+              <Link className="text-link" to="/portfolio">
+                {connected ? 'View portfolio' : 'Open portfolio'}
+              </Link>
+            </div>
+            <button
+              className="button secondary"
+              onClick={() => setPrivatePortfolio(connected ? 'snapshot' : 'connected')}
+            >
+              {connected ? 'Use local snapshot' : 'Use connected portfolio'}
+            </button>
+          </div>
+        </Panel>
+      )}
+      {connected && (
         <Panel
           title="Connected accounts"
-          subtitle="Connections stored by your backend"
-          className="mt-6"
+          subtitle="Link each account once. Plaid fees may apply to production connections."
+          className="mt-6 personal-panel"
           actions={<ConnectPortfolio />}
         >
           {remove.isError && <ErrorState error={remove.error} />}
+          {!user?.plaid_environment && (
+            <p className="notice">Restart Aether before disconnecting an account from Plaid.</p>
+          )}
           {connections.isPending ? (
             <Loading text="Loading connections…" />
           ) : connections.isError ? (
@@ -131,18 +171,18 @@ export default function SettingsPage() {
                   <Badge tone="muted">{item.connection_status}</Badge>
                   <button
                     className="text-button danger"
-                    disabled={remove.isPending}
+                    disabled={remove.isPending || !user?.plaid_environment}
                     onClick={() => {
                       if (
                         window.confirm(
-                          `Remove the saved connection to ${item.institution_name || 'this investment account'}?`,
+                          `Disconnect ${item.institution_name || 'this investment account'} from Plaid? This revokes Aether’s access to all accounts on this connection. Your brokerage account and local snapshot stay unchanged.`,
                         )
                       )
                         remove.mutate(item.id);
                     }}
                   >
                     <Unplug size={15} />
-                    Remove saved connection
+                    Disconnect from Plaid
                   </button>
                 </div>
               ))}

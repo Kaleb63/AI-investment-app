@@ -101,10 +101,10 @@ function Navigation({ close }: { close: () => void }) {
           <ArrowUpRight size={14} />
         </Link>
         <div className="profile">
-          <span className="avatar">{user ? user.email[0].toUpperCase() : 'R'}</span>
+          <span className="avatar">{user ? 'W' : 'R'}</span>
           <div>
             {user ? 'Your workspace' : 'Research explorer'}
-            <small>{user ? user.email : 'Discover with clarity'}</small>
+            <small>{user ? 'Windows profile' : 'Discover with clarity'}</small>
           </div>
           <span className="status-dot" />
         </div>
@@ -121,7 +121,7 @@ export default function AppLayout() {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const { demo, setDemo, user } = useSession();
+  const { demo, setDemo, profileUnavailable } = useSession();
   const location = useLocation();
   const health = useQuery({
     queryKey: ['health'],
@@ -144,7 +144,7 @@ export default function AppLayout() {
         (item) =>
           item.to === location.pathname ||
           (item.to === '/stocks' && location.pathname.startsWith('/stocks/')),
-      )?.text || (location.pathname === '/settings' ? 'Settings' : 'Account');
+      )?.text || (location.pathname === '/settings' ? 'Settings' : 'Page not found');
   return (
     <div className="app-shell">
       <a href="#main-content" className="skip-link">
@@ -203,11 +203,6 @@ export default function AppLayout() {
               <span className="status-dot" />
               {demo ? 'Demo mode' : 'Live research'}
             </button>
-            {!user && (
-              <Link className="signin-link" to="/login">
-                Sign in <ArrowUpRight size={14} />
-              </Link>
-            )}
           </div>
         </header>
         {demo && (
@@ -222,6 +217,12 @@ export default function AppLayout() {
           </div>
         )}
         <main id="main-content" className="page-content" tabIndex={-1}>
+          {profileUnavailable && (
+            <div className="notice" role="alert">
+              Your Windows profile is unavailable. Double-click <strong>Aether Desktop.cmd</strong>{' '}
+              to reopen it.
+            </div>
+          )}
           <Outlet />
         </main>
         <footer className="app-footer">

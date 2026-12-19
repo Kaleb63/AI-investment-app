@@ -6,12 +6,14 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from backend.config import settings
 from backend.database import init_database
+from backend.dependencies import oauth2_scheme
 from backend.errors import register_error_handlers
 from backend.logging_config import configure_logging
 from backend.middleware import RateLimitMiddleware, SecurityHeadersMiddleware
 from backend.routes import auth, auto_investing, demo, health, plaid, screener, stocks, watchlist
 from backend.services.finnhub_service import finnhub_service
 from backend.services.scoring_service import score_equity
+from backend.services.windows_profile import desktop_available
 
 configure_logging()
 
@@ -60,6 +62,18 @@ def create_app() -> FastAPI:
     application.include_router(plaid.router)
     application.include_router(watchlist.router)
     application.include_router(demo.router)
+    application.state.desktop = desktop_available()
+    if application.state.desktop:
+        from backend.routes import personal
+
+        application.include_router(personal.router)
+        # Swagger accepts a launcher-issued bearer token, with no password exchange.
+        schemes = application.openapi()["components"]["securitySchemes"]
+        schemes[oauth2_scheme.scheme_name] = {
+            "type": "http", "scheme": "bearer", "bearerFormat": "JWT",
+        }
+    else:
+        application.include_router(auth.password_router)
     return application
 
 

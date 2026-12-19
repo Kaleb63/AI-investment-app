@@ -5,8 +5,8 @@ A complete React + TypeScript research interface for the existing FastAPI projec
 ## Start on Windows
 
 For your own holdings, launch **Aether Desktop.cmd** in the parent folder.
-It opens a Windows profile at **Portfolio → Overview**. Review and save a
-local CSV snapshot there. Personal mode keeps imported holdings separate from
+It opens a Windows profile at **Portfolio → Overview**. Choose **Connect Robinhood**
+or save a local CSV snapshot there. Personal mode keeps imported holdings separate from
 the Plaid and demo portfolios. See the [personal workspace guide](../README.md#personal-windows-workspace).
 The regular launcher opens the demo dashboard. Both launchers skip email and
 password prompts, and old `/login` links redirect to the dashboard.
@@ -60,7 +60,7 @@ Check `http://127.0.0.1:8000/docs` for `/screen`, `/ai_screen`, `/demo/portfolio
 - **Stock research:** ticker search, quote, deterministic score, category weights, metrics, backend reasons, separate on-demand AI interpretation, and historical return/volatility/moving-average statistics.
 - **Screener** supports optional numeric criteria, custom ticker lists or a bounded U.S. equity universe, input validation, sortable matches, rejection reasons, missing-data explanations, summary counts and saved criteria in the desktop profile.
 - **AI search:** natural-language input, interpreted criteria, reusable screening results, and partial AI-explanation error handling.
-- **Portfolio and holdings** open your local snapshot on desktop. Choose **Settings → Use connected portfolio** for a separate Plaid portfolio with allocation charts, concentration measures, equity scores and optional AI insights.
+- **Portfolio and holdings** open linked production accounts when available. Use **Settings** to switch between snapshots and Plaid. The connected view checks holdings on open and every 30 minutes while visible. Finnhub receives equity tickers for analysis. AI insights are optional.
 - **Library** shows recently viewed stocks in this tab. Your Windows profile also provides watchlists, saved screens and scan history in live research.
 - **Settings** lets you switch data modes, check the server, manage connections, choose a portfolio source and close your profile.
 - **Shared behavior:** mobile navigation drawer, keyboard focus states, reduced-motion support, loading/empty/error states, request cancellation and timeouts, missing values as N/A, route-level code splitting, and unknown-route handling.
@@ -74,8 +74,8 @@ Check `http://127.0.0.1:8000/docs` for `/screen`, `/ai_screen`, `/demo/portfolio
 - Cash and ETFs show “Not analyzed” rather than an equity score.
 - The historical endpoint provides summary statistics, not a candle/price series. The frontend displays those real statistics without inventing a price chart.
 - The backend stores stock-analysis history internally but exposes no read endpoint for it. Recent stock analysis is therefore labeled “this browser session only.” Scan history uses the existing backend endpoint.
-- The desktop bearer token stays in memory. The tab uses a rotating code to resume the profile on reload with the local snapshot selected. Changing data mode or closing the profile clears cached results. **Close profile** also revokes the session and returns to demo mode. Reopen Aether Desktop after expiry.
-- “Remove saved connection” deletes the app’s stored connection using the existing backend endpoint. It does not claim to revoke permissions at the institution.
+- The desktop bearer token stays in memory. The tab uses a rotating code to resume the profile on reload. Changing data mode or closing the profile clears cached results. **Close profile** also revokes the session and returns to demo mode. Reopen Aether Desktop after expiry.
+- **Disconnect from Plaid** revokes the Plaid Item and then deletes the local connection. If Plaid cannot confirm removal, the local record stays available for retry.
 - Real provider access depends on Finnhub, OpenAI, and Plaid configuration and plan permissions. The browser tests replace those services; no real brokerage account or financial credentials were used.
 
 ## Frontend coding contracts

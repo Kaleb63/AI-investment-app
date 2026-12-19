@@ -40,3 +40,21 @@ def test_private_endpoint_requires_authentication():
 
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "authentication_required"
+
+
+def test_non_desktop_password_flow_remains_available():
+    with TestClient(app) as client:
+        schema = client.get("/openapi.json").json()
+        assert "/auth/windows-session" not in schema["paths"]
+        schemes = schema["components"]["securitySchemes"]
+        scheme, = schemes.values()
+        assert scheme["flows"]["password"]["tokenUrl"] == "/auth/token"
+
+        email = f"password-{uuid.uuid4()}@example.com"
+        password = "test-password-with-12-chars"
+        account = client.post("/auth/register", json={"email": email, "password": password})
+        assert account.status_code == 201
+        token = client.post("/auth/token", data={"username": email, "password": password})
+        assert token.status_code == 200
+        headers = {"Authorization": "Bearer " + token.json()["access_token"]}
+        assert client.get("/auth/me", headers=headers).json()["id"] == account.json()["id"]

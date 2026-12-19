@@ -323,6 +323,7 @@ def test_portfolio_uses_successful_accounts_when_one_provider_request_fails(port
 
     assert response.status_code == 200
     assert response.json()["total_value"] == 250
+    assert response.json()["failed_connections"] == 1
     assert response.json()["asset_type_allocation"] == {"cash": 100}
     with portfolio_api.sessions() as session:
         assert session.get(PlaidItem, failed_id).connection_status == "error"

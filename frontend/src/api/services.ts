@@ -79,12 +79,12 @@ export const api = {
     }),
   /**
    * Fetch a simulated portfolio or the signed-in user's connected holdings.
-   * Require holdings, allocations and a numeric total. An optional AI explanation can be null.
+   * Require holdings and allocations. A null total means no positions could be valued.
    */
   portfolio: async (demo: boolean, includeAi = false, signal?: AbortSignal) => {
     const data = await request<Portfolio>(
       `${demo ? '/demo' : ''}/portfolio_analysis?include_ai=${includeAi}`,
-      { signal, timeout: includeAi ? 90000 : 30000 },
+      { signal, timeout: includeAi ? 90000 : demo ? 30000 : 60000 },
     );
     return requireContract(
       data,
@@ -92,19 +92,13 @@ export const api = {
         Array.isArray(data.holdings) &&
         data.asset_type_allocation &&
         data.sector_allocation &&
-        typeof data.total_value === 'number',
+        (typeof data.total_value === 'number' || data.total_value === null),
       ),
     );
   },
-  /** Exchange credentials for a token. The caller must set it before making private requests. */
-  login: (email: string, password: string) =>
-    request<{ access_token: string }>('/auth/login', { method: 'POST', body: { email, password } }),
-  /** Create a user and return their profile. Sign-in is a separate request. */
-  register: (email: string, password: string) =>
-    request<User>('/auth/register', { method: 'POST', body: { email, password } }),
   /** Return the profile for the current bearer token. */
   me: () => request<User>('/auth/me'),
-  /** List the signed-in user's watchlist entries, newest first. */
+  /** List the current profile's watchlist entries, newest first. */
   watchlist: (signal?: AbortSignal) => request<WatchlistEntry[]>('/watchlist', { signal }),
   /** Save one ticker after a quote check. Duplicate entries fail with HTTP 409. */
   addWatchlist: (ticker: string) =>
@@ -126,15 +120,23 @@ export const api = {
   history: (signal?: AbortSignal) => request<ScanHistory[]>('/scan_history', { signal }),
   /** List the user's saved Plaid connections, including ones in an error state. */
   connections: (signal?: AbortSignal) => request<Connection[]>('/plaid/connections', { signal }),
-  /** Request a token to open Plaid Link for the signed-in user. */
-  linkToken: () => request<{ link_token: string }>('/create_link_token', { method: 'POST' }),
+  /** Robinhood setup requires production availability and a list of matching institution IDs. */
+  linkToken: (robinhood = false) =>
+    request<{ link_token: string; institution_ids?: string[] }>(
+      robinhood ? '/create_link_token?robinhood=true' : '/create_link_token',
+      { method: 'POST', redirect: 'error' },
+    ),
   /** Exchange a public token on the server and return the saved connection's metadata. */
   exchangeToken: (public_token: string, institution_id?: string, institution_name?: string) =>
     request<Connection>('/exchange_public_token', {
       method: 'POST',
+      redirect: 'error',
       body: { public_token, institution_id, institution_name },
     }),
-  /** Delete Aether's saved connection by ID. This affects only the record held by Aether. */
-  removeConnection: (id: string) =>
-    request<void>(`/plaid/connections/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  /** Revoke access at Plaid and remove the signed-in user's saved connection. */
+  disconnectPlaid: (id: string) =>
+    request<void>(`/plaid/connections/${encodeURIComponent(id)}?revoke=true`, {
+      method: 'DELETE',
+      redirect: 'error',
+    }),
 };

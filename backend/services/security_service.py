@@ -8,6 +8,7 @@ from pwdlib import PasswordHash
 
 from backend.config import settings
 from backend.errors import AppError
+from backend.services.desktop_session import is_active
 
 password_hash = PasswordHash.recommended()
 JWT_ALGORITHM = "HS256"
@@ -21,17 +22,20 @@ def verify_password(password: str, hashed_password: str) -> bool:
     return password_hash.verify(password, hashed_password)
 
 
-def create_access_token(user_id: str) -> str:
+def create_access_token(user_id: str, *, desktop_session: str | None = None) -> str:
     """Sign an access token for the user ID with the configured lifetime in minutes."""
     expires_at = datetime.now(UTC) + timedelta(minutes=settings.access_token_expire_minutes)
+    claims = {"sub": user_id, "exp": expires_at, "type": "access"}
+    if desktop_session:
+        claims["desktop_session"] = desktop_session
     return jwt.encode(
-        {"sub": user_id, "exp": expires_at, "type": "access"},
+        claims,
         settings.secret_key,
         algorithm=JWT_ALGORITHM,
     )
 
 
-def decode_access_token(token: str) -> str:
+def decode_access_token(token: str, *, require_desktop: bool = False) -> str:
     """Verify the token and return its user ID.
 
     An invalid signature, expired token, missing user ID or wrong token type raises a 401 error.
@@ -48,6 +52,9 @@ def decode_access_token(token: str) -> str:
     user_id = payload.get("sub")
     if not user_id or payload.get("type") != "access":
         raise AppError("invalid_token", "Invalid access token", 401)
+    session_id = payload.get("desktop_session")
+    if (require_desktop or session_id is not None) and not is_active(user_id, session_id):
+        raise AppError("desktop_expired", "Reopen Aether Desktop to resume your session.", 401)
     return user_id
 
 

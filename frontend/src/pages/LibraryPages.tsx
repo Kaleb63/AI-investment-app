@@ -12,11 +12,11 @@ import {
   Loading,
   PageHeader,
   Panel,
-  SignInRequired,
+  LibraryAccess,
 } from '../components/common/UI';
 import { CriteriaSummary, ScreenResults } from '../components/common/ScreenResults';
 
-/** Manage the signed-in user's live watchlist. Each addition must resolve to one unique ticker. */
+/** Manage the Windows profile's watchlist. Each addition must resolve to one unique ticker. */
 export function WatchlistPage() {
   const { user, demo } = useSession();
   const queryClient = useQueryClient();
@@ -49,10 +49,10 @@ export function WatchlistPage() {
       <PageHeader
         eyebrow="LIBRARY / WATCHLIST"
         title="Keep interesting companies in view."
-        description="Save tickers to your account and revisit their fundamentals as your research develops."
+        description="Save tickers and revisit their fundamentals as your research develops."
       />
       {!user || demo ? (
-        <SignInRequired feature="watchlist" />
+        <LibraryAccess feature="watchlist" />
       ) : (
         <>
           <Panel
@@ -174,7 +174,7 @@ export function SavedScreensPage() {
         }
       />
       {!user || demo ? (
-        <SignInRequired feature="saved screens" />
+        <LibraryAccess feature="saved screens" />
       ) : list.isPending ? (
         <Loading text="Loading saved screens…" />
       ) : list.isError ? (
@@ -228,7 +228,7 @@ export function SavedScreensPage() {
   );
 }
 
-/** Show recent stocks from this session. Fetch saved scans only for signed-in live users. */
+/** Show recent stocks for this session. Only a live Windows profile can load saved scans. */
 export function HistoryPage() {
   const { user, demo, recent } = useSession();
   const history = useQuery({
@@ -241,11 +241,11 @@ export function HistoryPage() {
       <PageHeader
         eyebrow="LIBRARY / RESEARCH HISTORY"
         title="Pick up where you left off."
-        description="Revisit recently explored companies and your account’s previous screens."
+        description="Revisit recently explored companies and previous screens."
       />
       <Panel
         title="Recent stock analysis"
-        subtitle="This browser session only; cleared when you change data mode or sign out."
+        subtitle="This list clears when you reload, change data mode or close your profile."
       >
         {!recent.length ? (
           <Empty
@@ -290,7 +290,7 @@ export function HistoryPage() {
         <h2>Previous scans</h2>
       </div>
       {!user || demo ? (
-        <SignInRequired feature="scan history" />
+        <LibraryAccess feature="scan history" />
       ) : history.isPending ? (
         <Loading text="Loading scan history…" />
       ) : history.isError ? (
@@ -300,7 +300,7 @@ export function HistoryPage() {
           {!history.data?.length ? (
             <Empty
               title="Your research history starts here"
-              text="Run a screen while signed in to save a record of the result."
+              text="Run a screen in live research to save a record of the result."
             />
           ) : (
             <div className="table-scroll">

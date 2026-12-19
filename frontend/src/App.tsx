@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 import AppLayout from './components/layout/AppLayout';
 import { Loading } from './components/common/UI';
 import { useSession } from './context/Session';
@@ -18,7 +18,6 @@ const History = lazy(() =>
   import('./pages/LibraryPages').then((module) => ({ default: module.HistoryPage })),
 );
 const Settings = lazy(() => import('./pages/SettingsPage'));
-const Login = lazy(() => import('./pages/LoginPage'));
 const NotFound = lazy(() => import('./pages/NotFoundPage'));
 
 /** Remount workspace pages when the account or data mode changes to clear page-local state. */
@@ -39,7 +38,7 @@ export default function App() {
           <Route path="saved-screens" element={<SavedScreens key={`${demo}-${user?.id}`} />} />
           <Route path="history" element={<History key={`${demo}-${user?.id}`} />} />
           <Route path="settings" element={<Settings key={`${demo}-${user?.id}`} />} />
-          <Route path="login" element={<Login />} />
+          <Route path="login" element={<Navigate to="/" replace />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

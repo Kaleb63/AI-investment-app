@@ -9,26 +9,26 @@ import {
   Sparkles,
   Wallet,
 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
 import { useSession } from '../context/Session';
-import { getPortfolio } from '../data/demo';
 import { currency, number, percent } from '../utils/format';
-import { Allocation, HoldingsTable } from '../components/common/PortfolioViews';
+import {
+  Allocation,
+  HoldingsTable,
+  PlaidStatus,
+  PortfolioAccess,
+  usePortfolioQuery,
+} from '../components/common/PortfolioViews';
 import { IntelligenceCore } from '../components/common/IntelligenceCore';
-import { Badge, Empty, ErrorState, Loading, PageHeader, Panel } from '../components/common/UI';
+import { PersonalHoldings } from '../components/common/PersonalHoldings';
+import { Badge, ErrorState, Loading, PageHeader, Panel } from '../components/common/UI';
 
 /**
  * Reuse the portfolio page's cache for the same account and mode.
  * Skip live holdings for guests and show up to four recent stocks from this session.
  */
 export default function DashboardPage() {
-  const { demo, user, recent } = useSession();
-  const result = useQuery({
-    queryKey: ['portfolio', demo, user?.id],
-    queryFn: ({ signal }) => getPortfolio(demo, signal),
-    enabled: demo || Boolean(user),
-  });
-  const portfolio = result.data?.portfolio;
+  const { demo, recent, portfolioSource } = useSession();
+  const { result, portfolio, partial } = usePortfolioQuery();
   return (
     <>
       <PageHeader
@@ -89,7 +89,10 @@ export default function DashboardPage() {
           </Link>
         </div>
       </div>
-      {result.isPending && (demo || user) ? (
+      <PlaidStatus result={result} />
+      {portfolioSource === 'snapshot' ? (
+        <PersonalHoldings overview />
+      ) : result.isPending && portfolioSource ? (
         <Loading text="Loading your portfolio overview…" />
       ) : result.isError ? (
         <ErrorState error={result.error} retry={() => result.refetch()} />
@@ -98,7 +101,7 @@ export default function DashboardPage() {
           <div className="stat-grid">
             <div className="stat-card">
               <span>
-                Total portfolio value <Wallet size={16} />
+                {partial ? 'Partial portfolio value' : 'Total portfolio value'} <Wallet size={16} />
               </span>
               <strong>{currency(portfolio.total_value)}</strong>
               <small>{demo ? 'Demo portfolio · USD' : 'Connected portfolio · USD'}</small>
@@ -111,7 +114,7 @@ export default function DashboardPage() {
                 {number(portfolio.position_count, 0)}
                 <em>assets</em>
               </strong>
-              <small>Across your investment accounts</small>
+              <small>{partial ? 'Reported positions' : 'Across your investment accounts'}</small>
             </div>
             <div className="stat-card">
               <span>
@@ -121,7 +124,7 @@ export default function DashboardPage() {
               <small>
                 {portfolio.largest_position?.ticker ||
                   portfolio.largest_position?.name ||
-                  'No positions'}
+                  (portfolio.position_count ? 'N/A' : 'No positions')}
               </small>
             </div>
             <div className="stat-card">
@@ -129,7 +132,9 @@ export default function DashboardPage() {
                 Top 3 concentration <ScanLine size={16} />
               </span>
               <strong>{percent(portfolio.top_3_concentration)}</strong>
-              <small>Share of total portfolio value</small>
+              <small>
+                {partial ? 'Share of priced positions' : 'Share of total portfolio value'}
+              </small>
             </div>
           </div>
           <div className="dashboard-grid">
@@ -156,17 +161,7 @@ export default function DashboardPage() {
           )}
         </>
       ) : (
-        <Panel>
-          <Empty
-            title="Your portfolio starts here"
-            text="Connect your investment account, or explore the workspace with a simulated portfolio."
-            action={
-              <Link className="button primary" to="/portfolio">
-                Set up portfolio <ArrowRight size={16} />
-              </Link>
-            }
-          />
-        </Panel>
+        <PortfolioAccess />
       )}
       <div className="section-title">
         <h2>Go deeper with your research</h2>

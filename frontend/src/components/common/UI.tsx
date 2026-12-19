@@ -1,6 +1,5 @@
 import { Component, type ReactNode, type ErrorInfo } from 'react';
-import { AlertCircle, ArrowUpRight, LoaderCircle, Search, ShieldCheck } from 'lucide-react';
-import { Link } from 'react-router';
+import { AlertCircle, ArrowUpRight, LoaderCircle, Search } from 'lucide-react';
 import { errorMessage } from '../../api/client';
 import { useSession } from '../../context/Session';
 export function PageHeader({
@@ -114,29 +113,25 @@ export function Empty({
 }
 
 /**
- * Prompt guests to sign in and signed-in demo users to switch to live data.
+ * Explain how to open a private library or return to an already open profile.
  * Callers must also disable the private query until the session is ready.
  */
-export function SignInRequired({ feature }: { feature: string }) {
-  const { user, demo, setDemo } = useSession();
+export function LibraryAccess({ feature }: { feature: string }) {
+  const { user, setDemo } = useSession();
   return (
     <Panel>
       <Empty
         title={`Your ${feature}, in one place`}
         text={
-          user && demo
-            ? 'Switch to live research to access the private library associated with your account.'
-            : 'Sign in to access your private research workspace. Your saved data stays associated with your account.'
+          user
+            ? 'Switch to live research to open your Windows profile’s library.'
+            : `Double-click Aether Desktop.cmd to open your ${feature} with your Windows profile.`
         }
         action={
-          user && demo ? (
+          user && (
             <button className="button primary" onClick={() => setDemo(false)}>
               Open live research
             </button>
-          ) : (
-            <Link className="button primary" to="/login">
-              <ShieldCheck size={16} /> Sign in
-            </Link>
           )
         }
       />

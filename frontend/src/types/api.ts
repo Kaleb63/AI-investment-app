@@ -137,8 +137,8 @@ export interface Holding {
   type: string;
   shares: Nullable;
   price: Nullable;
-  value: number;
-  weight: number;
+  value: Nullable;
+  weight: Nullable;
   sector?: string | null;
   analysis?: { metrics?: Metrics; score?: EquityScore; status?: string; reason?: string } | null;
 }
@@ -146,13 +146,16 @@ export interface Holding {
 /** Position weights, concentration shares and allocations are percentages of portfolio value. */
 export interface Portfolio {
   simulated: boolean;
-  total_value: number;
+  total_value: Nullable;
+  /** A connected portfolio can be missing whole accounts or individual values. */
+  failed_connections?: number;
+  unpriced_positions?: number;
   position_count: number;
   largest_position: { ticker: string | null; name: string | null; weight: number } | null;
-  top_3_concentration: number;
-  top_5_concentration: number;
+  top_3_concentration: Nullable;
+  top_5_concentration: Nullable;
   /** Sum of squared percentage weights. One 100% holding gives an index of 10,000. */
-  concentration_hhi: number;
+  concentration_hhi: Nullable;
   effective_position_count: Nullable;
   asset_type_allocation: Record<string, number>;
   sector_allocation: Record<string, number>;
@@ -165,6 +168,10 @@ export interface User {
   id: string;
   email: string;
   created_at: string;
+  /** The desktop launcher only selects connected mode for a saved production link. */
+  plaid_environment?: 'sandbox' | 'production';
+  plaid_connected?: boolean;
+  plaid_robinhood_connected?: boolean;
 }
 export interface WatchlistEntry {
   id: string;

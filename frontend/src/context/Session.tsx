@@ -1,81 +1,118 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api } from '../api/services';
 import { setAccessToken } from '../api/client';
 import type { Analysis, User } from '../types/api';
+import { endWindowsSession, startWindowsSession } from './windowsSession';
+
+// Consume the URL once, before BrowserRouter or StrictMode's repeated setup.
+let windowsStartup = startWindowsSession();
+
+type PrivatePortfolio = 'snapshot' | 'connected';
 interface Session {
   demo: boolean;
+  profileUnavailable: boolean;
   setDemo: (value: boolean) => void;
   user: User | null;
-  signIn: (email: string, password: string, register?: boolean) => Promise<void>;
-  signOut: () => void;
+  closeProfile: () => void;
+  portfolioSource: 'demo' | PrivatePortfolio | null;
+  setPrivatePortfolio: (source: PrivatePortfolio) => void;
+  setRobinhoodConnected: (connected: boolean) => void;
   recent: Analysis[];
   remember: (value: Analysis) => void;
-  expired: boolean;
 }
 const Context = createContext<Session | null>(null);
 
 /**
- * Start each page load in demo mode as a guest. Session expiry clears private
- * data through signOut and keeps an expiry notice until the next successful login.
+ * Ordinary browser visits start in demo mode. Wait for the desktop profile
+ * before mounting any pages so private and demo queries never race each other.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [demo, updateDemo] = useState(true);
-  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<User | 'opening' | 'failed' | null>(
+    windowsStartup ? 'opening' : null,
+  );
+  const user = typeof profile === 'string' ? null : profile;
+  // Remain local unless the launcher confirms a saved production connection.
+  const [privatePortfolio, setPrivatePortfolio] = useState<PrivatePortfolio>('snapshot');
   const [recent, setRecent] = useState<Analysis[]>([]);
-  const [expired, setExpired] = useState(false);
-  /** Switch data mode and clear cached queries and recent analyses while keeping the login. */
+  useEffect(() => {
+    if (!windowsStartup) return;
+    let mounted = true;
+    void windowsStartup.then((opened) => {
+      if (!mounted) return;
+      windowsStartup = null;
+      if (opened) {
+        if (opened.plaid_environment === 'production' && opened.plaid_connected === true)
+          setPrivatePortfolio('connected');
+        updateDemo(false);
+      }
+      setProfile(opened ?? 'failed');
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  /** Switching modes clears cached queries and recent analyses but keeps the profile open. */
   function setDemo(value: boolean) {
     queryClient.cancelQueries();
     queryClient.clear();
     setRecent([]);
     updateDemo(value);
   }
-  /** Clear the local token, profile, queries and recent analyses. Keep the current data mode. */
-  function signOut() {
+  /** Keep the setup shortcut in sync when switching back to a local snapshot. */
+  function setRobinhoodConnected(connected: boolean) {
+    setProfile((current) =>
+      current && typeof current !== 'string' && current.id === user?.id
+        ? { ...current, plaid_robinhood_connected: connected }
+        : current,
+    );
+  }
+  /** Revoke the tab's session and discard private state without deleting saved data. */
+  function closeProfile() {
     setAccessToken(null);
-    setUser(null);
-    queryClient.cancelQueries();
-    queryClient.clear();
-    setRecent([]);
+    endWindowsSession();
+    setProfile(null);
+    setPrivatePortfolio('snapshot');
+    setDemo(true);
   }
   useEffect(() => {
+    if (!user) return;
     const handler = () => {
-      signOut();
-      setExpired(true);
+      closeProfile();
+      setProfile('failed');
     };
     window.addEventListener('session-expired', handler);
     return () => window.removeEventListener('session-expired', handler);
-  }, [queryClient]);
-  /**
-   * Optionally register, then sign in and load the profile before switching to live data.
-   * A failed profile lookup clears the new token and passes the error to the caller.
-   */
-  async function signIn(email: string, password: string, register = false) {
-    if (register) await api.register(email, password);
-    const token = await api.login(email, password);
-    setAccessToken(token.access_token);
-    try {
-      const nextUser = await api.me();
-      queryClient.clear();
-      setUser(nextUser);
-      updateDemo(false);
-      setExpired(false);
-      setRecent([]);
-    } catch (error) {
-      setAccessToken(null);
-      throw error;
-    }
-  }
+  }, [queryClient, user]);
   /** Keep the latest analysis for each of the 12 most recent tickers, newest first. */
   function remember(value: Analysis) {
     setRecent((previous) =>
       [value, ...previous.filter((item) => item.ticker !== value.ticker)].slice(0, 12),
     );
   }
+  if (profile === 'opening') {
+    return (
+      <div className="loading-state" role="status">
+        Opening your Windows profile…
+      </div>
+    );
+  }
   return (
-    <Context.Provider value={{ demo, setDemo, user, signIn, signOut, recent, remember, expired }}>
+    <Context.Provider
+      value={{
+        demo,
+        setDemo,
+        user,
+        closeProfile,
+        portfolioSource: demo ? 'demo' : user ? privatePortfolio : null,
+        setPrivatePortfolio,
+        setRobinhoodConnected,
+        recent,
+        remember,
+        profileUnavailable: profile === 'failed',
+      }}
+    >
       {children}
     </Context.Provider>
   );

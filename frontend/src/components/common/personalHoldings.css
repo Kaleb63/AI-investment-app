@@ -1,0 +1,152 @@
+.personal-holdings {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.personal-panel,
+.personal-fields > * {
+  min-width: 0;
+}
+.personal-panel .panel-heading,
+.personal-toolbar,
+.personal-actions,
+.personal-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.personal-panel .panel-heading,
+.personal-toolbar {
+  justify-content: space-between;
+}
+.personal-body {
+  display: grid;
+  gap: 16px;
+  padding: 20px 24px;
+}
+.personal-body p,
+.personal-note,
+.personal-actions > span,
+.personal-stats small,
+.personal-stats span {
+  color: #a4b6cb;
+  font-size: 13px;
+}
+.personal-note {
+  padding: 14px 24px;
+}
+.personal-mode {
+  border: 1px solid var(--line);
+  background: var(--color-aether-bg);
+  border-radius: 9px;
+  gap: 4px;
+  padding: 4px;
+}
+.personal-mode button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 6px;
+  color: #b6c4d3;
+}
+.personal-mode button[aria-pressed='true'] {
+  background: #10313f;
+  color: var(--accent);
+}
+.personal-panel summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 500;
+}
+.personal-panel details p {
+  margin-top: 8px;
+  max-width: 72ch;
+}
+.personal-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+.personal-fields .field {
+  flex: 1 1 130px;
+  margin: 0;
+}
+.personal-fields .personal-source {
+  flex: 3 1 300px;
+}
+.personal-source textarea {
+  font-family: var(--font-mono);
+  resize: vertical;
+  min-height: 108px;
+}
+.personal-source input[type='file'] {
+  padding: 7px 10px;
+  height: auto;
+}
+.personal-source input::file-selector-button {
+  margin-right: 10px;
+  color: var(--accent);
+  background: #163142;
+  border: 0;
+  border-radius: 4px;
+  padding: 6px 9px;
+  cursor: pointer;
+}
+.personal-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.6;
+}
+.personal-confirm input {
+  flex: 0 0 16px;
+  height: 16px;
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.personal-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+  padding: 20px 24px;
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.personal-stats > div {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.personal-stats strong {
+  font-size: clamp(18px, 1.5vw, 24px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.personal-positions {
+  max-height: 54vh;
+  overflow: auto;
+}
+.personal-positions th {
+  position: sticky;
+  top: 0;
+  background: #0e1c2e;
+}
+@media (max-width: 600px) {
+  .personal-body,
+  .personal-stats,
+  .personal-note {
+    padding: 16px;
+  }
+  .personal-fields .field {
+    flex-basis: 100%;
+  }
+  .personal-mode button {
+    font-size: 12px;
+    padding: 8px;
+  }
+}

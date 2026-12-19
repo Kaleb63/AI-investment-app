@@ -105,9 +105,6 @@ p {
 .pad {
   padding: 24px;
 }
-.full-width {
-  width: 100%;
-}
 .preserve-lines {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -419,13 +416,6 @@ p {
 }
 .status-dot.pending {
   background: #6f859d;
-}
-.signin-link {
-  font-size: 11px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
 }
 .demo-banner {
   padding: 9px 34px;
@@ -1597,59 +1587,6 @@ textarea {
 .saved-grid .criteria-chips {
   margin: 0;
 }
-.auth-layout {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 65px;
-  align-items: center;
-  min-height: 620px;
-  max-width: 1000px;
-  margin: auto;
-}
-.auth-intro {
-  text-align: center;
-}
-.auth-intro .intelligence-core {
-  margin: 0 auto 10px;
-  width: 280px;
-}
-.auth-intro h1 {
-  font-weight: 500;
-}
-.auth-intro > p {
-  margin-top: 18px;
-  font-size: 13px;
-}
-.auth-card {
-  background: #0d1a29;
-  padding: 34px;
-  border: 1px solid #29465c;
-  border-radius: 9px;
-}
-.auth-card h2 {
-  font-size: 26px;
-  margin-top: 20px;
-  font-weight: 500;
-}
-.auth-card > p {
-  font-size: 12px;
-  color: #8ba6be;
-  margin-top: 10px;
-}
-.auth-card form {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  margin-top: 25px;
-}
-.auth-switch {
-  margin: 25px 0 18px;
-  font-size: 11px;
-  color: #7f9cb3;
-}
-.auth-switch .text-button {
-  margin-left: 7px;
-}
 .setting-row {
   display: flex;
   gap: 18px;
@@ -1901,15 +1838,6 @@ textarea {
     justify-content: flex-start;
     gap: 18px;
   }
-  .auth-layout {
-    gap: 25px;
-  }
-  .auth-card {
-    padding: 25px;
-  }
-  .auth-intro .intelligence-core {
-    width: 200px;
-  }
   .setting-row {
     flex-wrap: wrap;
   }
@@ -1958,21 +1886,6 @@ textarea {
   .footer-detail {
     display: none;
   }
-  .auth-layout {
-    grid-template-columns: 1fr;
-    min-height: auto;
-    max-width: 480px;
-    gap: 25px;
-  }
-  .auth-intro .intelligence-core {
-    display: none;
-  }
-  .auth-intro {
-    padding-top: 15px;
-  }
-  .auth-intro h1 {
-    font-size: 27px;
-  }
 }
 @media (max-width: 580px) {
   body {
@@ -1991,12 +1904,6 @@ textarea {
   }
   .header-actions {
     gap: 12px;
-  }
-  .signin-link {
-    font-size: 10px;
-  }
-  .signin-link svg {
-    display: none;
   }
   .mode-toggle {
     font-size: 8px;
