@@ -169,6 +169,7 @@ function Test-Backend {
             '/watchlist' = 'get'
             '/saved_screens' = 'get'
             '/scan_history' = 'get'
+            '/scan_history/{scan_id}' = 'get'
         }
         # Reject an older Windows backend even when the browser launcher reuses it.
         if ($Desktop -or $schema.paths.PSObject.Properties['/auth/windows-session']) {

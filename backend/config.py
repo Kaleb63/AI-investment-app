@@ -41,6 +41,7 @@ class Settings:
     access_token_expire_minutes: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
 
     finnhub_api_key: str = os.getenv("FINNHUB_API_KEY", "").strip()
+    tiingo_api_key: str = os.getenv("TIINGO_API_KEY", "").strip()
     finnhub_base_url: str = os.getenv("FINNHUB_BASE_URL", "https://finnhub.io/api/v1").rstrip("/")
     finnhub_timeout_seconds: float = float(os.getenv("FINNHUB_TIMEOUT_SECONDS", "10"))
     finnhub_max_concurrency: int = int(os.getenv("FINNHUB_MAX_CONCURRENCY", "5"))

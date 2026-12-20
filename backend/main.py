@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,8 +23,15 @@ configure_logging()
 async def lifespan(_app: FastAPI):
     if settings.auto_create_database:
         init_database()
-    yield
-    await finnhub_service.close()
+    try:
+        yield
+    finally:
+        task = getattr(_app.state, "research_task", None)
+        if task is not None:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+        await finnhub_service.close()
 
 
 def create_app() -> FastAPI:

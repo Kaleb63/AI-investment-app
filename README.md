@@ -5,6 +5,10 @@ Plaid investment accounts, retrieves Finnhub market data, calculates transparent
 stock and portfolio scores, supports deterministic stock screening, and uses the
 OpenAI API only to translate or explain structured financial evidence.
 
+The [quantitative research plan](Aether-Research-Plan.md) starts with recording
+each screen and measuring later outcomes. Subsequent phases cover parallel
+portfolios, a financial knowledge graph and scoring experiments.
+
 ## Start Aether
 
 ### Personal Windows workspace
@@ -78,6 +82,32 @@ OTHER,4,
 The same profile opens your watchlist, saved screens and scan history in live
 research. To view a separate Plaid portfolio, choose **Settings → Use connected
 portfolio**. Without a production link, new windows open the local snapshot.
+
+In **Live research**, run **Stock screener** or **AI search**, then open
+**Research history → Previous scans → View snapshot**. Search by ticker or
+filter by result. Expand a stock to inspect its original metrics, score, data
+coverage and rule outcomes. **Reuse** loads the criteria for a new screen.
+Older records labeled **Summary only** lack per-stock evidence. The demo and
+public browser workspace cannot open private snapshots.
+
+**21-session outcomes** appear beside matched and rejected stocks in a saved
+snapshot. Add `TIINGO_API_KEY` to the backend's project-root `.env` and restart
+Aether for [Tiingo end-of-day prices](https://www.tiingo.com/documentation/end-of-day).
+The provider receives symbols and date ranges. Screening and original evidence
+remain available without this key. Databases managed with Alembic need
+`alembic upgrade head`. The default desktop launcher creates missing tables.
+
+The starting price is the adjusted close on the first NYSE session after the
+scan's New York date. Aether compares it with the adjusted close 21 sessions
+later, once the exit date reaches 8 pm Eastern. SPY uses those same dates.
+For example, a 3% gain against SPY's 5% is **Up** and **−2 percentage points**.
+These are historical outcomes. A screen match does not forecast a price.
+
+Desktop checks overdue scans on profile sign-in and at 8:15 pm Eastern while
+the profile is active. Opening a snapshot also checks its outcomes. Choose
+**Refresh outcomes** to retry or continue a large scan. Completed rows stay
+fixed. Missing prices can leave a ticker unavailable, including after a ticker
+change or delisting. Aether never counts missing data as a flat return.
 
 The launcher uses a short-lived, single-use code for a dedicated local profile.
 Data from existing email accounts stays separate. Access tokens stay in memory and a
@@ -260,6 +290,8 @@ Every database query for a private resource is scoped to the authenticated user.
 | `POST /screen` | Deterministically screen supplied tickers |
 | `GET /stock_universe` | Retrieve filtered equities or ETFs |
 | `POST /ai_screen` | Translate natural language, then run the deterministic screen |
+| `GET /scan_history` | List up to 100 recent profile scans and whether each has a snapshot |
+| `GET /scan_history/{scan_id}` | Read a profile's original screen evidence without running it again |
 | `GET /analysis/{ticker}` | Score a single equity |
 | `GET /historical/{ticker}` | Historical return and volatility statistics |
 | `POST /create_link_token` | Start authenticated Plaid Link flow |
@@ -269,6 +301,16 @@ Every database query for a private resource is scoped to the authenticated user.
 | `GET /portfolio_analysis` | Analyze a user's connected portfolio |
 | `GET /watchlist/analysis` | Analyze a user's watchlist |
 | `GET /demo/portfolio_analysis` | Run a clearly marked simulated portfolio |
+
+Profile screens return `scan_id` on a regular result and `results.scan_id` on
+an AI result. The snapshot includes interpreted criteria and excludes the
+prompt and generated explanations. Guest requests still save just a summary.
+The scan timestamp is when Aether recorded the results. Cached data may be
+older. Later performance and comparisons with SPY are planned.
+
+The launcher creates missing SQLite tables on startup. For databases managed
+by Alembic, run `alembic upgrade head` before starting the updated server.
+Revision `20261219_0002` adds two tables and leaves existing scans intact.
 
 ## Tests and linting
 

@@ -48,3 +48,9 @@ def is_active(owner: str, session_id: str) -> bool:
         return any(
             entry.owner == owner and entry.session_id == session_id for entry in _active.values()
         )
+
+
+def has_active_session(owner: str) -> bool:
+    with _lock:
+        _expire()
+        return any(entry.owner == owner for entry in _active.values())

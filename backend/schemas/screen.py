@@ -1,5 +1,5 @@
 import math
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -100,6 +100,11 @@ class UnavailableStock(BaseModel):
     status: Literal["insufficient_data", "error"]
     reason: str
     missing_criteria: list[UnevaluatedCriterion] = Field(default_factory=list)
+    # Preserve partial evidence for history without changing the public unavailable list.
+    metrics: StockMetrics | None = Field(default=None, exclude=True)
+    score: EquityScore | None = Field(default=None, exclude=True)
+    passed_criteria: list[str] = Field(default_factory=list, exclude=True)
+    failed_criteria: list[FailedCriterion] = Field(default_factory=list, exclude=True)
 
 
 class ScanPerformance(BaseModel):
@@ -124,12 +129,42 @@ class ScreenSummary(BaseModel):
 
 
 class ScreenResponse(BaseModel):
+    scan_id: str | None = None
     criteria: ScreeningCriteria
     summary: ScreenSummary
     performance: ScanPerformance
     matching_stocks: list[MatchingStock]
     rejected_stocks: list[RejectedStock]
     unavailable_stocks: list[UnavailableStock]
+
+
+ScreenSource = Literal["screen", "ai_screen"]
+
+
+class ObservationResponse(BaseModel):
+    """The recorded evidence for one symbol. Errors can have no metrics or score."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    ticker: str
+    status: Literal["matched", "rejected", "insufficient_data", "error"]
+    metrics: StockMetrics | None
+    score: EquityScore | None
+    passed_criteria: list[str]
+    failed_criteria: list[FailedCriterion]
+    unevaluated_criteria: list[UnevaluatedCriterion]
+    reason: str | None
+
+
+class ScanSnapshot(BaseModel):
+    scan_id: str
+    created_at: datetime
+    source: ScreenSource
+    model_version: str
+    weights: dict[str, float]
+    criteria: ScreeningCriteria
+    summary: ScreenSummary
+    observations: list[ObservationResponse]
 
 
 class AIScreenRequest(BaseModel):
@@ -168,6 +203,27 @@ class AIScreenResponse(BaseModel):
 class SavedScreenCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     criteria: ScreeningCriteria
+
+
+class ResearchResult(BaseModel):
+    ticker: str
+    status: Literal["pending", "retry", "completed", "unavailable"]
+    entry_date: date
+    exit_date: date
+    entry_price: float | None
+    exit_price: float | None
+    benchmark_entry_price: float | None
+    benchmark_exit_price: float | None
+    stock_return: float | None
+    benchmark_return: float | None
+    excess_return: float | None
+    direction: Literal["up", "down", "flat"] | None
+    reason: str | None
+    evaluated_at: datetime | None
+    data_source: str | None
+    benchmark: Literal["SPY"]
+    horizon_sessions: Literal[21]
+    evaluation_version: str
 
 
 class SavedScreenResponse(BaseModel):

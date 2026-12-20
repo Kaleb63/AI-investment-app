@@ -9,6 +9,8 @@ import type {
   Quote,
   SavedScreen,
   ScanHistory,
+  ScanSnapshot,
+  ResearchOutcome,
   ScreenResult,
   Universe,
   User,
@@ -118,6 +120,16 @@ export const api = {
     request<void>(`/saved_screens/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   /** Return up to 100 of the user's most recent scan summaries. */
   history: (signal?: AbortSignal) => request<ScanHistory[]>('/scan_history', { signal }),
+  /** Evaluate due rows for the profile's scan or read prior outcomes without evaluation. */
+  scanOutcomes: (id: string, evaluate: boolean, signal?: AbortSignal) =>
+    request<ResearchOutcome[]>(`/scan_history/${encodeURIComponent(id)}/outcomes`, {
+      method: evaluate ? 'POST' : 'GET',
+      signal,
+      timeout: 90000,
+    }),
+  /** Read this profile's saved scan. A legacy or unavailable snapshot returns 404. */
+  scanSnapshot: (id: string, signal?: AbortSignal) =>
+    request<ScanSnapshot>(`/scan_history/${encodeURIComponent(id)}`, { signal }),
   /** List the user's saved Plaid connections, including ones in an error state. */
   connections: (signal?: AbortSignal) => request<Connection[]>('/plaid/connections', { signal }),
   /** Robinhood setup requires production availability and a list of matching institution IDs. */

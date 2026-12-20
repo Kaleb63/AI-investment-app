@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import math
 import time
 from typing import Any
 
@@ -101,17 +102,15 @@ class ScreeningService:
         """
         try:
             metrics = await self.market_data.get_clean_metrics(ticker)
+            # Never archive another symbol's data or score invalid numbers as real values.
+            if metrics.get("ticker") != ticker or any(
+                type(value) not in (int, float) or not math.isfinite(value)
+                for key, value in metrics.items()
+                if key != "ticker" and value is not None
+            ):
+                raise AppError("invalid_metrics", "Invalid financial metrics for this ticker", 502)
             score = score_equity(metrics, request.weights)
             passed, failed, unavailable = evaluate_screening_criteria(metrics, score, criteria)
-
-            if score["overall_score"] is None:
-                return {
-                    "kind": "unavailable",
-                    "ticker": ticker,
-                    "status": "insufficient_data",
-                    "reason": "No scorable financial data was available",
-                    "missing_criteria": unavailable,
-                }
 
             stock = {
                 "ticker": ticker,
@@ -119,6 +118,16 @@ class ScreeningService:
                 "score": score,
                 "passed_criteria": passed,
             }
+            if score["overall_score"] is None:
+                return {
+                    "kind": "unavailable",
+                    **stock,
+                    "status": "insufficient_data",
+                    "reason": "No scorable financial data was available",
+                    "missing_criteria": unavailable,
+                    "failed_criteria": failed,
+                }
+
             if failed:
                 return {
                     "kind": "rejected",
@@ -129,18 +138,22 @@ class ScreeningService:
             if unavailable:
                 return {
                     "kind": "unavailable",
-                    "ticker": ticker,
+                    **stock,
                     "status": "insufficient_data",
                     "reason": "One or more required criteria could not be evaluated",
                     "missing_criteria": unavailable,
                 }
             return {"kind": "matching", **stock}
         except AppError as exc:
+            # Finnhub's raw error body is untrusted and must not enter a saved snapshot.
+            reason = (
+                "Finnhub could not return metrics" if exc.code == "finnhub_error" else exc.message
+            )
             return {
                 "kind": "unavailable",
                 "ticker": ticker,
                 "status": "error",
-                "reason": exc.message,
+                "reason": reason,
                 "missing_criteria": [],
             }
         except Exception:

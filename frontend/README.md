@@ -62,6 +62,7 @@ Check `http://127.0.0.1:8000/docs` for `/screen`, `/ai_screen`, `/demo/portfolio
 - **AI search:** natural-language input, interpreted criteria, reusable screening results, and partial AI-explanation error handling.
 - **Portfolio and holdings** open linked production accounts when available. Use **Settings** to switch between snapshots and Plaid. The connected view checks holdings on open and every 30 minutes while visible. Finnhub receives equity tickers for analysis. AI insights are optional.
 - **Library** shows recently viewed stocks in this tab. Your Windows profile also provides watchlists, saved screens and scan history in live research.
+- **Research history → View snapshot** opens the original screen results for your profile. Filter by outcome or ticker, then expand a company to see the evidence. Older summaries still support criteria reuse. See the [research plan](../Aether-Research-Plan.md) for future performance comparisons, portfolio simulations, relationship maps and scoring experiments.
 - **Settings** lets you switch data modes, check the server, manage connections, choose a portfolio source and close your profile.
 - **Shared behavior:** mobile navigation drawer, keyboard focus states, reduced-motion support, loading/empty/error states, request cancellation and timeouts, missing values as N/A, route-level code splitting, and unknown-route handling.
 
@@ -160,6 +161,7 @@ All paths below are relative to this `frontend` folder.
 | `src/pages/AISearchPage.tsx`                 | Natural-language form and transparent query-to-results flow.                                 |
 | `src/pages/PortfolioPage.tsx`                | Portfolio overview and holdings routes using the same source data.                           |
 | `src/pages/LibraryPages.tsx`                 | Watchlist, saved-screen, and research-history pages.                                         |
+| `src/components/common/ScanSnapshotDialog.tsx` | On-demand, read-only evidence for a saved research scan.                                   |
 | `src/pages/SettingsPage.tsx`                 | Session, mode, connection management, connectivity, and methodology.                         |
 | `src/pages/NotFoundPage.tsx`                 | Helpful fallback for unrecognized URLs.                                                      |
 | `vitest.config.ts`                           | Unit test runner configuration.                                                              |

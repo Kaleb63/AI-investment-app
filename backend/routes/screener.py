@@ -8,40 +8,27 @@ from sqlalchemy.orm import Session
 from backend.database import get_db
 from backend.dependencies import get_current_user, get_optional_user
 from backend.errors import AppError
-from backend.models import SavedScreen, ScanHistory, User
+from backend.models import ResearchScan, SavedScreen, ScanHistory, User
 from backend.schemas.screen import (
     AIScreenRequest,
     AIScreenResponse,
+    ResearchResult,
     SavedScreenCreate,
     SavedScreenResponse,
+    ScanSnapshot,
     ScreenRequest,
     ScreenResponse,
 )
 from backend.services.ai_service import ai_service
+from backend.services.research_outcomes import evaluate_scan, get_outcomes
+from backend.services.scan_history_service import load_snapshot, save_scan, scan_time
 from backend.services.screening_service import screening_service
 from backend.services.stock_universe_service import stock_universe_service
 
 router = APIRouter(tags=["screening"])
 
 
-def _save_scan(db: Session, user: User | None, result: ScreenResponse) -> None:
-    """Commit the criteria and summary for this scan, leaving the user ID empty for guests."""
-    db.add(
-        ScanHistory(
-            user_id=user.id if user else None,
-            criteria=result.criteria.model_dump(exclude_none=True),
-            stocks_analyzed=result.summary.successfully_analyzed,
-            matches=result.summary.matched,
-            failures=(result.summary.unavailable + result.summary.errored),
-            duration_seconds=result.performance.duration_seconds,
-            result_summary=result.summary.model_dump(),
-        )
-    )
-    db.commit()
-
-
-# Apply the supplied criteria to the tickers and save a scan summary, even for guests.
-# Return matches, rejections and unavailable stocks separately.
+# Save a private snapshot for profile scans. Guests keep only the regular scan summary.
 @router.post(
     "/screen",
     response_model=ScreenResponse,
@@ -53,7 +40,7 @@ async def screen_stocks(
     db: Session = Depends(get_db),
 ):
     result = await screening_service.screen(request)
-    _save_scan(db, user, result)
+    result.scan_id = save_scan(db, user, request, result, "screen")
     return result
 
 
@@ -77,7 +64,7 @@ async def stock_universe(
 
 
 # Translate the query into rules, screen the supplied tickers or a page of equities,
-# and save a summary. Return the rules and results even if individual explanations fail.
+# and save the deterministic evidence before requesting any optional explanations.
 @router.post(
     "/ai_screen",
     response_model=AIScreenResponse,
@@ -104,6 +91,7 @@ async def ai_screen(
         **criteria.model_dump(exclude_none=True),
     )
     result = await screening_service.screen(screen_request)
+    result.scan_id = save_scan(db, user, screen_request, result, "ai_screen")
     explanation_errors = {}
     if request.include_explanations and result.matching_stocks:
         explanation_tasks = [
@@ -116,7 +104,6 @@ async def ai_screen(
             else:
                 stock.ai_explanation = explanation
 
-    _save_scan(db, user, result)
     return AIScreenResponse(
         query=request.query,
         interpreted_criteria=criteria,
@@ -193,8 +180,9 @@ def scan_history(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    records = db.scalars(
-        select(ScanHistory)
+    records = db.execute(
+        select(ScanHistory, ResearchScan.scan_id)
+        .outerjoin(ResearchScan)
         .where(ScanHistory.user_id == user.id)
         .order_by(ScanHistory.created_at.desc())
         .limit(100)
@@ -208,7 +196,38 @@ def scan_history(
             "failures": record.failures,
             "duration_seconds": record.duration_seconds,
             "summary": record.result_summary,
-            "created_at": record.created_at,
+            "created_at": scan_time(record.created_at).isoformat().replace("+00:00", "Z"),
+            "has_snapshot": snapshot_id is not None,
         }
-        for record in records
+        for record, snapshot_id in records
     ]
+
+
+# Reopen a profile scan without rerunning it. Return 404 for other users or summary-only rows.
+@router.get("/scan_history/{scan_id}", response_model=ScanSnapshot)
+def scan_snapshot(
+    scan_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return load_snapshot(db, user, scan_id)
+
+
+@router.get("/scan_history/{scan_id}/outcomes", response_model=list[ResearchResult])
+def scan_outcomes(
+    scan_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Read the owner's stored outcomes without contacting a price provider."""
+    return get_outcomes(db, user, scan_id)
+
+
+@router.post("/scan_history/{scan_id}/outcomes", response_model=list[ResearchResult])
+async def refresh_scan_outcomes(
+    scan_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Evaluate due observations without rescoring the original screen."""
+    return await evaluate_scan(db, user, scan_id, timeout=45)

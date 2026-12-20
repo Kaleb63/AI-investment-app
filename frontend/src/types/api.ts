@@ -90,6 +90,7 @@ export interface Rejected extends Match {
 
 /** A live scan includes timings and one outcome per unique ticker. */
 export interface ScreenResult {
+  scan_id?: string | null;
   criteria: Criteria;
   summary: {
     total_requested: number;
@@ -186,12 +187,57 @@ export interface SavedScreen {
 }
 export interface ScanHistory {
   id: string;
+  has_snapshot?: boolean;
   criteria: Criteria;
   stocks_analyzed: number;
   matches: number;
   failures: number;
   duration_seconds: number;
   created_at: string;
+}
+/** Partial evidence can exist even when a required rule couldn't be evaluated. */
+export interface ScanObservation {
+  ticker: string;
+  status: 'matched' | 'rejected' | 'insufficient_data' | 'error';
+  metrics: Metrics | null;
+  score: EquityScore | null;
+  passed_criteria: string[];
+  failed_criteria: Rejected['failed_criteria'];
+  unevaluated_criteria: Rejected['unevaluated_criteria'];
+  reason: string | null;
+}
+/** Percentage-point returns for the same two US sessions. Only completed rows have prices. */
+export interface ResearchOutcome {
+  ticker: string;
+  status: 'pending' | 'retry' | 'completed' | 'unavailable';
+  entry_date: string;
+  exit_date: string;
+  entry_price: number | null;
+  exit_price: number | null;
+  benchmark_entry_price: number | null;
+  benchmark_exit_price: number | null;
+  stock_return: number | null;
+  benchmark_return: number | null;
+  excess_return: number | null;
+  direction: 'up' | 'down' | 'flat' | null;
+  reason: string | null;
+  evaluated_at: string | null;
+  data_source: string | null;
+  benchmark: 'SPY';
+  horizon_sessions: 21;
+  evaluation_version: string;
+}
+
+/** Original research inputs and outcomes, in normalized request order. */
+export interface ScanSnapshot {
+  scan_id: string;
+  created_at: string;
+  source: 'screen' | 'ai_screen';
+  model_version: string;
+  weights: EquityScore['weights'];
+  criteria: Criteria;
+  summary: ScreenResult['summary'];
+  observations: ScanObservation[];
 }
 export interface Connection {
   id: string;

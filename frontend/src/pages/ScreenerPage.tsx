@@ -43,6 +43,9 @@ export default function ScreenerPage() {
       if (!selected.length) throw new Error('No stocks are available in the selected universe.');
       return api.screen(selected, criteria);
     },
+    onSuccess: (result) => {
+      if (result.scan_id) queryClient.invalidateQueries({ queryKey: ['history', user?.id] });
+    },
   });
   const save = useMutation({
     /** Prefer the criteria that produced the displayed results over any edits to the form. */

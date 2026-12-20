@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { api } from '../api/services';
 import { useSession } from '../context/Session';
@@ -15,7 +15,8 @@ const sampleQuery =
  * Keep the interpreted rules and results visible if individual explanations fail.
  */
 export default function AISearchPage() {
-  const { demo, setDemo } = useSession();
+  const { demo, setDemo, user } = useSession();
+  const queryClient = useQueryClient();
   const [query, setQuery] = useState('');
   const [tickers, setTickers] = useState('');
   const [limit, setLimit] = useState(100);
@@ -24,6 +25,9 @@ export default function AISearchPage() {
   const run = useMutation({
     mutationFn: () =>
       api.aiScreen(query.trim(), tickers.trim() ? parseTickers(tickers) : undefined, limit),
+    onSuccess: ({ results }) => {
+      if (results.scan_id) queryClient.invalidateQueries({ queryKey: ['history', user?.id] });
+    },
   });
   /** Show the stored demo or validate the live query and optional ticker list before searching. */
   function submit(event: FormEvent) {

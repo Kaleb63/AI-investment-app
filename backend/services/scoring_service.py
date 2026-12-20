@@ -3,6 +3,8 @@ from typing import Any
 from backend.schemas.stock import ScoringWeights
 
 DEFAULT_WEIGHTS = ScoringWeights()
+# Bump when score_equity's rules or metric interpretation change. Weights are saved per run.
+RESEARCH_MODEL_VERSION = "equity-research-v1"
 
 
 def score_growth_metric(growth: float) -> float:

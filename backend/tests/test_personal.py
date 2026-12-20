@@ -17,7 +17,9 @@ from backend.services import windows_profile as windows
 from backend.services.holdings_import import parse_holdings_csv
 from backend.services.plaid_service import plaid_service
 from backend.services.portfolio_service import portfolio_service
+from backend.services.screening_service import screening_service
 from backend.services.security_service import create_access_token, encrypt_secret
+from backend.tests.test_screener import FakeMarketData, make_metrics
 
 ORIGIN = "http://127.0.0.1:3000"
 OPEN = "/auth/windows-session"
@@ -231,6 +233,25 @@ def test_robinhood_link_refresh_reopen_and_revoke(desktop, monkeypatch):
         assert db.get(PlaidItem, connection) is None
         assert db.scalar(select(PlaidItem).where(PlaidItem.plaid_item_id == "item-sandbox"))
     assert not client.post(OPEN, json={"code": reopened["resume_code"]}).json()["plaid_connected"]
+
+
+def test_profile_can_reopen_research_after_closing_the_original_session(desktop, monkeypatch):
+    client, profile = desktop
+    market = FakeMarketData({"AAA": make_metrics("AAA", pe_ratio=35)})
+    monkeypatch.setattr(screening_service, "market_data", market)
+    auth, resume = authenticate(client, profile.launch())
+    body = {"tickers": ["AAA"], "max_pe_ratio": 30}
+    result = client.post("/screen", json=body, headers=auth).json()
+    url = f"/scan_history/{result['scan_id']}"
+    assert client.post(OPEN + "/end", json={"code": resume}).status_code == 204
+    assert client.get(url, headers=auth).status_code == 401
+    fresh, _ = authenticate(client, profile.launch())
+    summary, = client.get("/scan_history", headers=fresh).json()
+    assert summary["has_snapshot"] and summary["id"] == result["scan_id"]
+    observation, = client.get(url, headers=fresh).json()["observations"]
+    assert observation["status"] == "rejected"
+    assert observation["metrics"]["pe_ratio"] == 35
+    assert market.requests == ["AAA"]
 
 
 def test_preview_confirm_replace_reopen_and_remove(desktop):

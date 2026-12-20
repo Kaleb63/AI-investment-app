@@ -15,6 +15,7 @@ import {
   LibraryAccess,
 } from '../components/common/UI';
 import { CriteriaSummary, ScreenResults } from '../components/common/ScreenResults';
+import { ScanSnapshotDialog, scanDate } from '../components/common/ScanSnapshotDialog';
 
 /** Manage the Windows profile's watchlist. Each addition must resolve to one unique ticker. */
 export function WatchlistPage() {
@@ -231,6 +232,7 @@ export function SavedScreensPage() {
 /** Show recent stocks for this session. Only a live Windows profile can load saved scans. */
 export function HistoryPage() {
   const { user, demo, recent } = useSession();
+  const [scanId, setScanId] = useState<string | null>(null);
   const history = useQuery({
     queryKey: ['history', user?.id],
     queryFn: ({ signal }) => api.history(signal),
@@ -308,6 +310,7 @@ export function HistoryPage() {
                 <thead>
                   <tr>
                     <th>Date</th>
+                    <th>Evidence</th>
                     <th>Analyzed</th>
                     <th>Matches</th>
                     <th>Unavailable / errors</th>
@@ -318,7 +321,16 @@ export function HistoryPage() {
                 <tbody>
                   {history.data.map((item) => (
                     <tr key={item.id}>
-                      <td>{date(item.created_at)}</td>
+                      <td>{scanDate(item.created_at)}</td>
+                      <td>
+                        {item.has_snapshot ? (
+                          <button className="text-button" onClick={() => setScanId(item.id)}>
+                            View snapshot
+                          </button>
+                        ) : (
+                          <span className="muted">Summary only</span>
+                        )}
+                      </td>
                       <td>{item.stocks_analyzed}</td>
                       <td>{item.matches}</td>
                       <td>{item.failures}</td>
@@ -337,6 +349,9 @@ export function HistoryPage() {
                 </tbody>
               </table>
             </div>
+          )}
+          {scanId && (
+            <ScanSnapshotDialog userId={user.id} scanId={scanId} dismiss={() => setScanId(null)} />
           )}
         </Panel>
       )}

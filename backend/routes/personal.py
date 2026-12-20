@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal, localcontext
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy.orm import Session
 
@@ -18,6 +18,7 @@ from backend.models import User
 from backend.services.desktop_session import begin_session, take_session
 from backend.services.holdings_import import parse_holdings_csv
 from backend.services.plaid_connections import current_connections, is_robinhood
+from backend.services.research_runner import start_research_runner
 from backend.services.security_service import (
     create_access_token,
     decode_access_token,
@@ -49,7 +50,9 @@ class SessionCode(BaseModel):
 
 
 @router.post("/auth/windows-session")
-def open_session(payload: SessionCode, profile: Profile, db: Database):
+def open_session(
+    payload: SessionCode, profile: Profile, db: Database, request: Request, tasks: BackgroundTasks,
+):
     """Consume a local launch or tab reload code. Never accept an email or user ID."""
     with _exchange_lock:
         owner = take_session(payload.code) or profile.consume(payload.code)
@@ -78,6 +81,8 @@ def open_session(payload: SessionCode, profile: Profile, db: Database):
                 # Keep the connected view reachable so it can show the key error.
                 connected = user.plaid_items
         session_id, resume_code = begin_session(owner, settings.access_token_expire_minutes)
+        if settings.tiingo_api_key and settings.environment != "testing":
+            tasks.add_task(start_research_runner, request.app.state, owner)
         return {
             "access_token": create_access_token(owner, desktop_session=session_id),
             "resume_code": resume_code,
