@@ -15,7 +15,7 @@ const sampleQuery =
  * Keep the interpreted rules and results visible if individual explanations fail.
  */
 export default function AISearchPage() {
-  const { demo, setDemo, user } = useSession();
+  const { demo, setDemo, user, desktopGuest } = useSession();
   const queryClient = useQueryClient();
   const [query, setQuery] = useState('');
   const [tickers, setTickers] = useState('');
@@ -113,7 +113,7 @@ export default function AISearchPage() {
             </details>
           )}
         </form>
-        {demo && (
+        {demo && !desktopGuest && (
           <button className="text-button mt-4" onClick={() => setDemo(false)}>
             Switch to live research to write your own query <ArrowRight size={14} />
           </button>

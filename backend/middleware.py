@@ -20,10 +20,15 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         """Count requests per client host over the last minute in this process.
 
-        Skip the root, health, docs and OpenAPI paths. Block excess requests
+        Skip the desktop UI, root, health, docs and OpenAPI paths. Block excess requests
         with HTTP 429 and tell the client to retry in 60 seconds.
         """
         if request.url.path in {"/", "/health", "/docs", "/openapi.json"}:
+            return await call_next(request)
+        if request.app.state.desktop and (
+            request.url.path.startswith("/app/")
+            or request.url.path == "/auth/native-session/end"
+        ):
             return await call_next(request)
 
         client_key = request.client.host if request.client else "unknown"
@@ -50,9 +55,17 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
+        if getattr(request.app.state, "native", None) and request.url.path.rstrip("/") in {
+            "/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"
+        }:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "no-referrer"
+        # Desktop sign-in checks the browser Origin on same-origin POSTs.
+        desktop_page = request.url.path.startswith("/app/") and response.headers.get(
+            "content-type", ""
+        ).startswith("text/html")
+        response.headers["Referrer-Policy"] = "same-origin" if desktop_page else "no-referrer"
         response.headers["Cache-Control"] = "no-store"
         return response

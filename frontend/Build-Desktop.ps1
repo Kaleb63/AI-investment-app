@@ -1,4 +1,3 @@
-param([switch]$Build)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $nodeCommand = Get-Command node.exe -ErrorAction SilentlyContinue
@@ -19,12 +18,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'node_modules\vite\bin
     }
     if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed. Check the error above.' }
 }
-if ($Build) {
-    & $nodePath '.\node_modules\typescript\bin\tsc' --noEmit
-    if ($LASTEXITCODE -ne 0) { throw 'Type checking failed.' }
-    & $nodePath '.\node_modules\vite\bin\vite.js' build
-} else {
-    Write-Host 'Open http://127.0.0.1:3000. Press Ctrl+C to stop.'
-    & $nodePath '.\node_modules\vite\bin\vite.js' --host 127.0.0.1 --port 3000
-}
+& $nodePath '.\node_modules\typescript\bin\tsc' --noEmit
+if ($LASTEXITCODE -ne 0) { throw 'Type checking failed.' }
+& $nodePath '.\node_modules\vite\bin\vite.js' build --mode desktop --base /app/ --outDir dist-desktop
 exit $LASTEXITCODE

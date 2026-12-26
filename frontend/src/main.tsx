@@ -6,6 +6,7 @@ import App from './App';
 import { SessionProvider } from './context/Session';
 import { ErrorBoundary } from './components/common/UI';
 import './styles/index.css';
+import BootScreen from './components/BootScreen';
 
 /**
  * By default, reuse fresh query results for two minutes and skip refetching
@@ -20,7 +21,8 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <BrowserRouter>
+      <BootScreen />
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <QueryClientProvider client={queryClient}>
           <SessionProvider>
             <App />

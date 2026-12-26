@@ -26,7 +26,10 @@ foreach ($record in @($state.processes)) {
     $sameProcess = $rootProcess.CreationDate.ToUniversalTime().Ticks -eq $startedUtcTicks -and
         $rootProcess.ExecutablePath -eq $record.executablePath -and
         $rootProcess.CommandLine -eq $record.commandLine
-    $projectProcess = ($record.name -eq 'backend' -and
+    $projectProcess = ($record.name -eq 'desktop' -and
+        $rootProcess.ExecutablePath -eq (Join-Path $projectRoot '.venv\Scripts\pythonw.exe') -and
+        $rootProcess.CommandLine -match '\sdesktop\.py$') -or
+        ($record.name -eq 'backend' -and
         $rootProcess.ExecutablePath -eq (Join-Path $projectRoot '.venv\Scripts\python.exe') -and
         $rootProcess.CommandLine -match 'uvicorn\s+backend\.main:app') -or
         ($record.name -eq 'frontend' -and

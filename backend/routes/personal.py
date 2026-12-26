@@ -2,6 +2,7 @@
 
 import secrets
 import threading
+import time
 from datetime import date
 from decimal import Decimal, localcontext
 from typing import Annotated, Literal
@@ -15,7 +16,8 @@ from backend.database import get_db
 from backend.dependencies import oauth2_scheme
 from backend.errors import AppError
 from backend.models import User
-from backend.services.desktop_session import begin_session, take_session
+from backend.schemas.auth import UserResponse
+from backend.services.desktop_session import NativeWindow, begin_session, take_session
 from backend.services.holdings_import import parse_holdings_csv
 from backend.services.plaid_connections import current_connections, is_robinhood
 from backend.services.research_runner import start_research_runner
@@ -31,10 +33,16 @@ _exchange_lock = threading.Lock()
 
 def _local_request(request: Request) -> None:
     """The launcher uses fixed IPv4 loopback origins. Reject all other browser origins."""
+    origin = request.headers.get("origin")
+    # Browsers omit Origin on same-origin reads. Require browser fetch metadata instead.
+    local_read = (
+        origin is None and request.method == "GET"
+        and request.headers.get("sec-fetch-site") == "same-origin"
+    )
     if (
         not request.client or request.client.host != "127.0.0.1"
         or request.headers.get("host") != "127.0.0.1:8000"
-        or request.headers.get("origin") != "http://127.0.0.1:3000"
+        or (not local_read and origin not in {"http://127.0.0.1:3000", "http://127.0.0.1:8000"})
     ):
         raise AppError("local_only", "Open this profile from Aether Desktop.", 403)
 
@@ -54,42 +62,91 @@ def open_session(
     payload: SessionCode, profile: Profile, db: Database, request: Request, tasks: BackgroundTasks,
 ):
     """Consume a local launch or tab reload code. Never accept an email or user ID."""
+    if getattr(request.app.state, "native", None):
+        raise AppError("local_only", "Use the native Windows session.", 403)
     with _exchange_lock:
         owner = take_session(payload.code) or profile.consume(payload.code)
         if not owner or owner != profile.user_id():
             raise AppError("launch_expired", "Reopen Aether Desktop to load your profile.", 401)
-        email = f"{owner}@windows.aether.invalid"
-        user = db.get(User, owner)
-        if not user:
-            # The Windows identity is independent of all existing email/password accounts.
-            user = User(
-                id=owner, email=email, password_hash=hash_password(secrets.token_urlsafe(48))
-            )
-            db.add(user)
-            db.commit()
-        if not user.is_active or user.email != email:
-            raise AppError("profile_locked", "This Windows profile is unavailable.", 403)
-        # Only a linked production profile opens connected holdings automatically.
-        # A broken Plaid key must not lock the user out of their offline snapshot.
-        connected = []
-        if settings.plaid_environment == "production":
-            try:
-                connected = current_connections(user)
-            except AppError as error:
-                if error.code not in {"invalid_encryption_key", "decryption_failed"}:
-                    raise
-                # Keep the connected view reachable so it can show the key error.
-                connected = user.plaid_items
+        data = _profile_data(owner, db, request, tasks)
+        data.pop("profile")  # Keep the existing development client's response unchanged.
         session_id, resume_code = begin_session(owner, settings.access_token_expire_minutes)
-        if settings.tiingo_api_key and settings.environment != "testing":
-            tasks.add_task(start_research_runner, request.app.state, owner)
         return {
+            **data,
             "access_token": create_access_token(owner, desktop_session=session_id),
             "resume_code": resume_code,
-            "plaid_environment": settings.plaid_environment,
-            "plaid_connected": bool(connected),
-            "plaid_robinhood_connected": any(map(is_robinhood, connected)),
         }
+
+
+def _profile_data(owner: str, db: Session, request: Request, tasks: BackgroundTasks):
+    email = f"{owner}@windows.aether.invalid"
+    user = db.get(User, owner)
+    if not user:
+        # The Windows identity is independent of all existing email/password accounts.
+        user = User(
+            id=owner, email=email, password_hash=hash_password(secrets.token_urlsafe(48))
+        )
+        db.add(user)
+        db.commit()
+    if not user.is_active or user.email != email:
+        raise AppError("profile_locked", "This Windows profile is unavailable.", 403)
+    # Only a linked production profile opens connected holdings automatically.
+    # A broken Plaid key must not lock the user out of their offline snapshot.
+    connected = []
+    if settings.plaid_environment == "production":
+        try:
+            connected = current_connections(user)
+        except AppError as error:
+            if error.code not in {"invalid_encryption_key", "decryption_failed"}:
+                raise
+            # Keep the connected view reachable so it can show the key error.
+            connected = user.plaid_items
+    if settings.tiingo_api_key and settings.environment != "testing":
+        tasks.add_task(start_research_runner, request.app.state, owner)
+    return {
+        "profile": UserResponse.model_validate(user),
+        "plaid_environment": settings.plaid_environment,
+        "plaid_connected": bool(connected),
+        "plaid_robinhood_connected": any(map(is_robinhood, connected)),
+    }
+
+
+def _native_window(request: Request) -> NativeWindow | None:
+    if request.headers.get("origin") != "http://127.0.0.1:8000":
+        raise AppError("local_only", "Open this profile from Aether Desktop.", 403)
+    return getattr(request.app.state, "native", None)
+
+
+@router.post("/auth/native-session", include_in_schema=False)
+def open_native_session(request: Request, profile: Profile, db: Database, tasks: BackgroundTasks):
+    """Browser visits stay in demo. Only the app's own window can open its Windows account."""
+    native = _native_window(request)
+    proof = request.headers.get("x-aether-window")
+    if not native or not proof:
+        return Response(status_code=204)
+    with _exchange_lock:
+        owner = profile.user_id()
+        expires_at = int(time.time()) + settings.access_token_expire_minutes * 60
+        session_id = native.authorize(proof, owner, settings.access_token_expire_minutes)
+        if not session_id:
+            raise AppError("desktop_expired", "Reopen Aether Desktop to resume your session.", 401)
+        try:
+            return {
+                **_profile_data(owner, db, request, tasks),
+                "expires_at": expires_at,
+                "access_token": create_access_token(owner, desktop_session=session_id),
+            }
+        except Exception:
+            native.close()
+            raise
+
+
+@router.post("/auth/native-session/end", status_code=204, include_in_schema=False)
+def end_native_session(request: Request):
+    native = _native_window(request)
+    if native:
+        with _exchange_lock:
+            native.close(request.headers.get("x-aether-window", ""))
 
 
 @router.post("/auth/windows-session/end", status_code=204)

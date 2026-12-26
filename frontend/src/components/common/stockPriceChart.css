@@ -1,0 +1,59 @@
+.price-chart {
+  padding: clamp(14px, 2vw, 24px);
+  font-variant-numeric: tabular-nums;
+}
+.price-chart header,
+.price-chart footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.price-chart h2::before {
+  content: '';
+  display: block;
+  height: 3px;
+  width: 40px;
+  background: #3fd5d5;
+  margin-bottom: 10px;
+}
+.price-chart p,
+.price-chart footer {
+  color: #9cb1c7;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.price-chart p span {
+  display: inline-block;
+  margin-left: 12px;
+}
+.price-chart [role='group'] {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.price-chart button {
+  font-size: 12px;
+  min-width: 42px;
+  padding: 8px;
+  color: #a5b7c9;
+  border-radius: 4px;
+}
+.price-chart button:hover,
+.price-chart button[aria-pressed='true'] {
+  background: #12343f;
+  color: var(--accent);
+}
+.price-plot {
+  height: clamp(230px, 23vw, 325px);
+  margin: 12px 0;
+}
+.price-chart footer {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  font-size: 11px;
+  row-gap: 4px;
+}

@@ -135,6 +135,19 @@ def test_desktop_cannot_be_opened_by_origin_or_email_alone(desktop):
     assert client.get("/watchlist", headers=fresh).status_code == 401
 
 
+def test_single_server_origin_and_browser_reads(desktop):
+    client, profile = desktop
+    client.headers["Origin"] = "http://127.0.0.1:8000"
+    auth, resume = authenticate(client, profile.launch())
+    del client.headers["Origin"]
+    assert client.get(HOLDINGS, headers=auth).status_code == 403
+    auth["Sec-Fetch-Site"] = "same-origin"
+    assert client.get(HOLDINGS, headers=auth).status_code == 204
+    assert client.post(OPEN, headers=auth, json={"code": resume}).status_code == 403
+    auth["Origin"] = "https://example.invalid"
+    assert client.get(HOLDINGS, headers=auth).status_code == 403
+
+
 def test_expired_desktop_code_is_refused(desktop, monkeypatch):
     client, profile = desktop
     with monkeypatch.context() as earlier:
@@ -283,3 +296,78 @@ def test_preview_confirm_replace_reopen_and_remove(desktop):
     assert saved.json()["holdings"][0]["price"] is None
     assert client.delete(HOLDINGS, headers=new_auth).status_code == 204
     assert client.get(HOLDINGS, headers=new_auth).status_code == 204
+
+
+def test_native_window_rotates_and_revokes_without_browser_credentials(desktop, monkeypatch):
+    from unittest.mock import Mock
+
+    from backend.services.desktop_session import NativeWindow
+    from backend.services.finnhub_service import finnhub_service
+
+    client, profile = desktop
+    quote = AsyncMock(return_value={"c": 125})
+    monkeypatch.setattr(finnhub_service, "get_quote", quote)
+    native = NativeWindow(profile.ensure_identity())
+    client.app.state.native = native
+    origin = "http://127.0.0.1:8000"
+    path = "/auth/native-session"
+    client.headers["Origin"] = origin
+
+    def attached(url, method="POST", source=origin):
+        request = Mock(Method=method, Uri=url)
+        request.Headers.GetHeader.return_value = source
+        headers = {}
+        request.Headers.SetHeader.side_effect = headers.__setitem__
+        native.attach(request, origin)
+        return headers
+
+    assert not attached(origin + "/watchlist")
+    assert not attached("https://example.invalid" + path)
+    assert not attached(origin + path, source=ORIGIN)
+    assert not attached(origin + path, method="GET")
+    assert client.post(path).status_code == 204
+    assert client.get("/stock/AAPL").status_code == 401
+    quote.assert_not_awaited()
+    assert client.post("/screen", json={"tickers": ["AAPL"]}).status_code == 401
+    assert client.get("/demo/portfolio_analysis?include_ai=true").status_code == 401
+    assert client.get("/health").status_code == 200
+    assert client.post(path, headers={"X-Aether-Window": "invalid"}).status_code == 401
+    assert client.post(OPEN, json={"code": "a" * 43}).status_code == 403
+    first = attached(origin + path)
+    assert client.post(path, headers={**first, "Origin": ORIGIN}).status_code == 403
+    data = client.post(path, headers=first).json()
+    assert data["expires_at"] > 0
+    assert data["profile"]["id"] == profile.user_id()
+    assert "resume_code" not in data and "password_hash" not in data["profile"]
+    assert not (profile.directory / "launch.dat").exists()
+    auth = {"Authorization": "Bearer " + data["access_token"]}
+    assert client.get("/stock/aapl", headers=auth).json()["price"] == 125
+    quote.assert_awaited_once_with("AAPL")
+    assert client.get("/watchlist", headers=auth).status_code == 200
+    assert client.post(path, headers=first).status_code == 401
+    second = client.post(path, headers=attached(origin + path)).json()
+    assert client.get("/watchlist", headers=auth).status_code == 401
+    fresh = {"Authorization": "Bearer " + second["access_token"]}
+    assert client.post(path + "/end").status_code == 204
+    assert client.get(HOLDINGS, headers=fresh).status_code == 204
+    logout = attached(origin + path + "/end")
+    assert not attached(origin + path)
+    # No HTTP logout has reached the server yet. The native hook already revoked it.
+    assert client.get("/watchlist", headers=fresh).status_code == 401
+    assert client.post(path + "/end", headers=logout).status_code == 204
+    assert client.get("/watchlist", headers=fresh).status_code == 401
+    assert client.get("/stock/AAPL", headers=fresh).status_code == 401
+    quote.assert_awaited_once_with("AAPL")
+    assert client.post(path, headers=logout).status_code == 401
+
+
+def test_native_window_rejects_expired_launch(monkeypatch):
+    from unittest.mock import Mock
+
+    from backend.services.desktop_session import NativeWindow
+
+    clock = Mock(return_value=100)
+    monkeypatch.setattr("backend.services.desktop_session.time", Mock(monotonic=clock))
+    native = NativeWindow("user")
+    clock.return_value += 91
+    assert native.authorize(native._proof, "user", 30) is None

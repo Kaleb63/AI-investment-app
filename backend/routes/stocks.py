@@ -94,7 +94,7 @@ async def ai_stock_analysis(ticker: TickerPath):
 # null, while a response with no closes yields 404.
 @router.get(
     "/historical/{ticker}",
-    summary="Calculate historical returns, volatility, and moving averages",
+    summary="Get dated closes, historical returns, volatility, and moving averages",
 )
 async def historical_analysis(ticker: TickerPath):
     return await historical_service.analyze(normalize_ticker(ticker))

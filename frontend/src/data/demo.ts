@@ -11,6 +11,8 @@ export const demoScreen = snapshot.screen as Omit<ScreenResult, 'performance'>;
 export async function getPortfolio(demo: boolean, signal?: AbortSignal) {
   if (!demo)
     return { portfolio: await api.portfolio(false, false, signal), source: 'connected' as const };
+  if (import.meta.env.MODE === 'desktop')
+    return { portfolio: demoPortfolio, source: 'bundled-demo' as const };
   try {
     return { portfolio: await api.portfolio(true, false, signal), source: 'server-demo' as const };
   } catch (error) {

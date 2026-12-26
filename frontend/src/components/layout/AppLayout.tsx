@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowUpRight,
   Bookmark,
+  ChartNoAxesCombined,
   ChevronDown,
   CircleHelp,
   Command,
@@ -31,6 +32,7 @@ const groups = [
       { to: '/stocks', text: 'Stock analysis', icon: Search },
       { to: '/screener', text: 'Stock screener', icon: ListFilter },
       { to: '/ai-search', text: 'AI search', icon: Sparkles },
+      { to: '/research', text: 'Performance', icon: ChartNoAxesCombined },
     ],
   },
   {
@@ -114,14 +116,14 @@ function Navigation({ close }: { close: () => void }) {
 }
 
 /**
- * Host the current page and navigation. Path changes close the mobile menu
+ * Host the current page and navigation. Path changes close the compact menu
  * and scroll to the top. Closing the dialog returns focus to the menu button.
  */
 export default function AppLayout() {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const { demo, setDemo, profileUnavailable } = useSession();
+  const { demo, setDemo, profileUnavailable, desktopGuest } = useSession();
   const location = useLocation();
   const health = useQuery({
     queryKey: ['health'],
@@ -181,7 +183,7 @@ export default function AppLayout() {
           <div className="breadcrumb">
             <button
               ref={menuButton}
-              className="mobile-menu icon-button"
+              className="compact-menu icon-button"
               aria-label="Open navigation"
               aria-expanded={open}
               onClick={() => setOpen(true)}
@@ -198,7 +200,12 @@ export default function AppLayout() {
             <button
               className={`mode-toggle ${demo ? 'is-demo' : ''}`}
               onClick={() => setDemo(!demo)}
-              title="Switch between simulated data and live research"
+              disabled={desktopGuest}
+              title={
+                desktopGuest
+                  ? 'Reopen Aether Desktop for live research'
+                  : 'Switch between simulated data and live research'
+              }
             >
               <span className="status-dot" />
               {demo ? 'Demo mode' : 'Live research'}
@@ -211,9 +218,13 @@ export default function AppLayout() {
               <Sparkles size={13} /> Demo workspace <span className="banner-divider">/</span>{' '}
               <span>Simulated portfolio and sample research. No brokerage connection needed.</span>
             </span>
-            <button onClick={() => setDemo(false)}>
-              Go to live research <ArrowUpRight size={13} />
-            </button>
+            {desktopGuest ? (
+              <span>Reopen Aether Desktop for live research.</span>
+            ) : (
+              <button onClick={() => setDemo(false)}>
+                Go to live research <ArrowUpRight size={13} />
+              </button>
+            )}
           </div>
         )}
         <main id="main-content" className="page-content" tabIndex={-1}>

@@ -54,9 +54,17 @@ See the [setup guide](README.md) for the price key and desktop schedule.
 
 ### 1C · Review results
 
-Show returns relative to SPY by score band, model version and screen result.
-Report sample sizes, missing observations and overlapping periods. Keep limited
-evidence visible so a short run cannot look like a validated strategy.
+**Implemented.** Open **Research → Performance** to compare saved 21-session
+returns with SPY. Filter by matched or rejected stocks. The [report](frontend/src/pages/ResearchPage.tsx)
+groups results by score band, screen decision and model version with its original
+weights. Demo results are simulated.
+
+The [calculation](backend/services/research_performance.py) gives each completed
+scan and ticker pair equal weight. A win requires a strictly higher return than
+SPY. Pending, retry and unavailable results stay visible and contribute no returns.
+The overlap count includes each completed observation sharing any part of its
+holding period with another in the same group, excluding a shared endpoint alone.
+Repeated tickers and common exposure can limit the evidence even with many results.
 
 ## Phase 2 · Parallel portfolios
 

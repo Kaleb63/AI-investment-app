@@ -1,6 +1,6 @@
 # Aether AI Investment App
 
-A React frontend and FastAPI backend for investment research. It connects to
+A Windows desktop application for investment research, built with React, WebView2 and FastAPI. It connects to
 Plaid investment accounts, retrieves Finnhub market data, calculates transparent
 stock and portfolio scores, supports deterministic stock screening, and uses the
 OpenAI API only to translate or explain structured financial evidence.
@@ -11,11 +11,52 @@ portfolios, a financial knowledge graph and scoring experiments.
 
 ## Start Aether
 
-### Personal Windows workspace
+### Windows x64 release
 
-Double-click [Aether Desktop.cmd](Aether%20Desktop.cmd). It opens Aether in an
-Edge or Chrome app window, falling back to your default browser. The same local
-servers power both launchers. No separate Aether password or brokerage credentials
+If you already have research in the project database, **open Aether Desktop.cmd
+once and close the window before the first packaged launch**. This imports the
+default SQLite database and saves supported provider settings to your Windows
+profile. Custom database locations are outside this migration.
+
+Run `release\AetherSetup.exe` to install for the current Windows user, or open
+`release\Aether.exe` directly. Both use Microsoft Edge WebView2 and include
+the Python runtime and built React interface. End users do not need Python,
+Node.js or a separately started server. The builds are unsigned, so Windows
+may show an unknown publisher warning.
+
+Setup creates desktop and Start menu shortcuts pointing to
+`%LOCALAPPDATA%\Programs\Aether\Aether.exe`. To replace this 1.0.0 build, close
+Aether and uninstall it via Windows **Settings → Apps → Installed apps** first.
+Uninstall keeps research, backups and encrypted settings under
+`%LOCALAPPDATA%\Aether`. The executable uses the `Desktop` profile if present,
+otherwise it reuses the matching source profile when available. A fresh
+installation creates `Desktop`. To configure providers on a fresh installation,
+put the desired provider keys in a temporary `.env` inside the profile directory.
+Open Aether, then remove the plaintext file after successful startup. Set a
+provider key to an empty value there and restart to clear a saved key.
+
+### Build the Windows release
+
+On Windows x64 with Python 3.12, Node.js 22.12+, npm, WebView2 and the .NET
+Framework 4.x compiler installed, run `powershell -ExecutionPolicy Bypass -File .\Build-Windows.ps1`.
+Python 3.12 supplies the Windows Installer module used by the build.
+The script stages the app, runs an isolated offline `--self-test`, checks the
+installer payload and writes both executables and `SHA256SUMS.txt` to `release`.
+Diagnostic logs are in `%TEMP%\aether-check-*.log`. Before distributing a build,
+test install, launch, close and uninstall on a clean Windows account.
+
+### Personal Windows workspace from source
+
+Double-click [Aether Desktop.cmd](Aether%20Desktop.cmd). Aether opens a native
+Windows window using pywebview and the Microsoft Edge WebView2 Runtime.
+The existing React startup screen appears while the Windows profile opens.
+Closing the window shuts down its local FastAPI server. Reopen Aether to start
+a new session. The desktop window requires exclusive use of port 8000. If a
+previous launcher session is running, close it with **Stop-Aether.cmd**
+before opening the desktop app. Leave unrelated services alone.
+
+FastAPI serves the desktop pages at `http://127.0.0.1:8000/app/` and the API on the same port.
+No separate Aether password or brokerage credentials
 are needed for local holdings. Anyone using your unlocked Windows account can open
 this profile. Use **Settings → Close profile** to return this window to the demo.
 Lock Windows before stepping away.
@@ -88,7 +129,7 @@ In **Live research**, run **Stock screener** or **AI search**, then open
 filter by result. Expand a stock to inspect its original metrics, score, data
 coverage and rule outcomes. **Reuse** loads the criteria for a new screen.
 Older records labeled **Summary only** lack per-stock evidence. The demo and
-public browser workspace cannot open private snapshots.
+demo workspace cannot open private snapshots.
 
 **21-session outcomes** appear beside matched and rejected stocks in a saved
 snapshot. Add `TIINGO_API_KEY` to the backend's project-root `.env` and restart
@@ -109,10 +150,25 @@ the profile is active. Opening a snapshot also checks its outcomes. Choose
 fixed. Missing prices can leave a ticker unavailable, including after a ticker
 change or delisting. Aether never counts missing data as a flat return.
 
-The launcher uses a short-lived, single-use code for a dedicated local profile.
-Data from existing email accounts stays separate. Access tokens stay in memory and a
-rotating code in session storage lets the current tab reload while its session is
-valid. Reopen the desktop launcher after expiry or a server restart. Personal mode
+Open **Research → Performance** to compare your saved outcomes with SPY by
+score, screen result and model weights. **Reload summary** reads stored results
+without fetching prices or re-running a screen. A win means the stock beat SPY
+over the same 21 sessions. Each completed ticker counts once per scan. Check
+the sample size and overlapping periods before drawing conclusions.
+
+Under **Stock analysis**, choose **Load historical statistics & chart** to
+view daily Finnhub closes when your plan supplies them. The chart uses calendar
+ranges ending at the latest close. Switching between 1M, 3M, 6M and 1Y reuses
+the same response. Historical statistics use trading-session counts. Demo mode
+includes simulated weekly AAPL and MSFT charts and a separate sample report.
+
+The native window opens the current Windows profile without a separate password.
+The window supplies a one-use credential to FastAPI during sign-in. The credential
+and access token stay in memory. Reloading replaces the previous session. The desktop server only delivers pages and assets to the native window.
+Direct browser requests receive HTTP 404. The signed-out window can still use the bundled demo.
+Data from existing email accounts stays separate. Use **Settings → Close profile**
+to sign out and return to the demo. Close the window and reopen Aether Desktop to
+start a new session after sign-out, expiry or a server restart. Personal mode
 requires Windows, local development settings, SQLite and the default loopback URLs.
 It saves the reviewed positions and profile ID under `%LOCALAPPDATA%\Aether`,
 encrypted with Windows DPAPI and scoped to this project location. Keep the original
@@ -121,42 +177,68 @@ separate profile. **Remove snapshot** only removes the saved local positions.
 Importing does not contact a brokerage, quote service or AI provider. Other
 research tools can still use their configured providers when you use them.
 
-### Regular browser workspace
+### Desktop storage and recovery
 
-On Windows, double-click **Start-Aether.cmd** in this folder. You can also run
-`.\Start-Aether.cmd` from PowerShell. If you have the enclosing `aether` folder,
-its **Start-Aether.cmd** works too.
+The native launcher reserves port 8000 before opening the Windows profile. It
+uses the existing project-specific folder under `%LOCALAPPDATA%\Aether`.
+To print the exact folder, run this in PowerShell from the project root.
 
-The browser opens the demo dashboard directly. You can switch to live public
-research without an account. Old `/login` bookmarks open the dashboard.
-Use **Aether Desktop.cmd** to open your private library and portfolio.
+```powershell
+.\.venv\Scripts\python.exe -c "from pathlib import Path; from backend.services.windows_profile import profile_directory; print(profile_directory(Path.cwd().resolve()))"
+```
 
-The first launch creates the Python environment, installs backend and frontend
-dependencies, and creates a local `.env` with random secret keys if one does not
-exist. It then starts both services and opens **http://127.0.0.1:3000**. Later
-launches reuse the installed dependencies and compatible running servers. You
-need Windows Python 3.12 or newer and Node.js 22.12 or newer; on this computer,
-the launcher can use the bundled Codex runtimes if those tools are not installed.
+On the first desktop launch, the default project database (`investment_app.db`,
+including `sqlite:///./investment_app.db`) is copied with SQLite's backup API
+and checked before publication. Close older Aether sessions before migration.
+The original stays in place for development. **The two copies do not synchronize.**
+An explicitly configured different SQLite database or URL with query parameters
+remains under your management and bypasses desktop migration and backups.
 
-The frontend sends API requests directly to
-**http://127.0.0.1:8000**; the backend permits the local frontend through CORS.
-The launcher starts both services in the background, checks backend health and
-the current API routes, then waits for the Aether page before reporting success.
-Logs and process records are stored in the ignored `.local` folder. Running the
-launcher again reuses compatible servers. It never stops a server already using
-either port.
+| File or folder | Contents |
+| --- | --- |
+| `investment_app.db` | Watchlists, research history, saved screens and connections |
+| `backups\aether-YYYY-MM-DD.db` | Database snapshot at first launch each day, up to seven launch dates |
+| `profile.dat`, `holdings.dat` | Windows identity and optional imported holdings, protected by Windows DPAPI |
+| `settings.dat` | DPAPI-protected provider credentials, application keys and research preferences |
+| `logs\desktop.log` | Rotating storage diagnostics without credential values |
+| `storage-v1` | Marker preventing silent reimport if the desktop database disappears |
 
-Double-click **Stop-Aether.cmd** to stop only the services started by the launcher.
-You can also run `.\Stop-Aether.cmd` from PowerShell.
+SQLite files and daily backups are not encrypted as a whole. Plaid access tokens
+remain encrypted. Backups contain database records only. Protect the entire folder
+and keep a separate secure copy while Aether is closed, including the encrypted
+profile, settings and optional holdings. The daily copies share the same disk.
 
-The demo portfolio uses the running backend without external credentials.
-Live quotes, stock research, and screening require `FINNHUB_API_KEY`; AI search
-and explanations require `OPENAI_API_KEY`. Optional brokerage connections in
-the desktop profile require Plaid credentials and `PLAID_ENCRYPTION_KEY`. Add provider
-credentials to `.env`, then restart Aether. The frontend's
-`VITE_API_BASE_URL` is public configuration and must never contain credentials.
-Successful connectivity does not imply that these external services are
-configured. See [frontend/README.md](frontend/README.md) for the interface guide.
+Existing `.env` files remain unchanged and may contain plaintext secrets. While
+present, the file supplies provider credentials and research preferences on each
+launch. Clear a provider value there and restart to remove it from saved settings.
+Without the file the native app reuses its protected settings. The signing and
+Plaid encryption keys are kept stable after first import. Process environment
+overrides take precedence for the current run. Keep demo and live sessions separate.
+
+To recover a database, close Aether and preserve a separate copy of the entire
+profile folder first. Move the damaged database and any associated `-wal`, `-shm`
+or `-journal` files together to a separate recovery folder. Copy a known-good
+daily snapshot into the profile folder as `investment_app.db`. Keep the matching
+`profile.dat`, `settings.dat` and `storage-v1` in place. Reopen Aether with the same
+Windows account and check the last saved scan. Changes after the snapshot will
+not be in the recovered copy.
+
+### Desktop requirements
+
+Use Windows Python 3.12 or newer, Node.js 22.12 or newer and the WebView2
+Runtime. The launcher can also find bundled Codex runtimes on this computer.
+It sets up the Python environment, installs dependencies and builds the React
+interface in `frontend/dist-desktop` when required. It then runs `desktop.py`
+with the windowed Python interpreter. The desktop build connects to the
+local FastAPI process on port 8000. No separate frontend server is needed.
+
+Close the window for normal shutdown. **Stop-Aether.cmd** can stop a stuck
+launcher session. Process records live in the ignored `.local` folder.
+
+Demo mode uses bundled sample data. Live quotes and screening use
+`FINNHUB_API_KEY`. AI search and explanations use `OPENAI_API_KEY`.
+For optional Plaid connections, follow the connection instructions above.
+See [frontend/README.md](frontend/README.md) for build and test commands.
 
 This software is for research and demonstration. It is not investment advice and
 does not guarantee performance. It cannot place trades.
@@ -167,7 +249,7 @@ does not guarantee performance. It cannot place trades.
 API client
     |
     v
-FastAPI routes ---- JWT authentication ---- SQLAlchemy / PostgreSQL
+FastAPI routes ---- JWT authentication ---- SQLAlchemy / SQLite
     |
     +---- Finnhub service ---- bounded concurrency, retries, TTL cache
     |
@@ -206,7 +288,7 @@ document inputs, results, side effects and failure cases beside each function.
   instructions.
 - Portfolio weights, top-three/top-five concentration, HHI, effective position
   count, asset allocation, and sector allocation.
-- PostgreSQL-ready persistence for users, Plaid items, saved screens, watchlists,
+- Local SQLite persistence for users, Plaid items, saved screens, watchlists,
   analysis history, and scan history.
 - Encrypted Plaid access tokens, JWT authentication, password hashing, ownership
   checks, rate limiting, CORS restrictions, trusted hosts, and security headers.
@@ -235,11 +317,11 @@ reasons generated by deterministic rules.
 
 ## Technology stack
 
-- Python 3.12
+- Python 3.12, pywebview and Microsoft WebView2
 - FastAPI and Pydantic
 - httpx async client
 - SQLAlchemy and Alembic
-- PostgreSQL in production; SQLite for local development
+- SQLite for the desktop workspace
 - Finnhub, Plaid, and OpenAI APIs
 - PyJWT, Argon2 password hashing, and Fernet encryption
 - pytest and Ruff
@@ -253,9 +335,9 @@ you need them:
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 ```
 
-The launcher creates `.env` with local secrets. Add provider keys there as
-needed; never commit that file. If you run the API separately in a visible
-terminal, use:
+The native launcher stores keys in the Windows profile. Keep any local `.env`
+file out of version control. To run only the API for development, close the desktop
+window and use the following command. The standalone API cannot serve the desktop interface.
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload
@@ -264,22 +346,16 @@ terminal, use:
 The local SQLite database is created automatically on startup. Use Alembic
 migrations when working with a database whose schema needs an upgrade.
 
-Open `http://127.0.0.1:8000/docs` for interactive API documentation.
+The standalone development API exposes interactive documentation at `http://127.0.0.1:8000/docs`. The native server disables those pages.
 
 ## Private API access
 
-The Windows development API with local SQLite exposes only `POST /auth/windows-session`,
-`POST /auth/windows-session/end` and `GET /auth/me` for profile access. The
-launcher and frontend handle these requests. Password routes are disabled and
-private requests require an active desktop session.
-
-Other API deployments retain the password flow for direct API clients.
-
-1. Call `POST /auth/register` with an email and a password of at least 12
-   characters.
-2. Call `POST /auth/login`, or use the OAuth2 `POST /auth/token` form.
-3. Send `Authorization: Bearer <token>` to private Plaid, portfolio, watchlist,
-   saved-screen, and history endpoints.
+The native Windows window uses `POST /auth/native-session` to open or refresh
+its profile and `POST /auth/native-session/end` to sign out. The native server
+requires an active session for private data and provider requests. It rejects
+the development launch code flow. The API test harness retains the older
+session endpoints for compatibility tests. Password routes are disabled in
+Windows personal mode.
 
 Every database query for a private resource is scoped to the authenticated user.
 
@@ -292,8 +368,9 @@ Every database query for a private resource is scoped to the authenticated user.
 | `POST /ai_screen` | Translate natural language, then run the deterministic screen |
 | `GET /scan_history` | List up to 100 recent profile scans and whether each has a snapshot |
 | `GET /scan_history/{scan_id}` | Read a profile's original screen evidence without running it again |
+| `GET /research/performance` | Summarize saved 21-session results for this profile, optionally filtered by `decision=matched` or `decision=rejected` |
 | `GET /analysis/{ticker}` | Score a single equity |
-| `GET /historical/{ticker}` | Historical return and volatility statistics |
+| `GET /historical/{ticker}` | Daily closing prices, returns, volatility and moving averages |
 | `POST /create_link_token` | Start authenticated Plaid Link flow |
 | `POST /create_link_token?robinhood=true` | Check US Investments coverage and start production Link for Robinhood |
 | `POST /exchange_public_token` | Encrypt and persist a Plaid connection |
@@ -304,9 +381,9 @@ Every database query for a private resource is scoped to the authenticated user.
 
 Profile screens return `scan_id` on a regular result and `results.scan_id` on
 an AI result. The snapshot includes interpreted criteria and excludes the
-prompt and generated explanations. Guest requests still save just a summary.
+prompt and generated explanations. Desktop guests use bundled examples.
 The scan timestamp is when Aether recorded the results. Cached data may be
-older. Later performance and comparisons with SPY are planned.
+older. The performance summary excludes scans without a saved snapshot.
 
 The launcher creates missing SQLite tables on startup. For databases managed
 by Alembic, run `alembic upgrade head` before starting the updated server.
@@ -391,27 +468,11 @@ in 0.2821 seconds. This is one environment-specific observation, not a general
 throughput promise. The 100/500/1,000-symbol runs were intentionally not started
 until the Finnhub account's sustained rate limit is confirmed.
 
-## Deployment
-
-`Dockerfile` and `render.yaml` provide one production deployment path. Production
-configuration requires:
-
-- a managed PostgreSQL `DATABASE_URL`;
-- a long random `SECRET_KEY`;
-- a Fernet `PLAID_ENCRYPTION_KEY`;
-- provider credentials;
-- explicit `CORS_ORIGINS` and `TRUSTED_HOSTS` values.
-
-The container applies Alembic migrations before starting Uvicorn. Set
-`AUTO_CREATE_DATABASE=false` in production if desired; migrations remain the
-source of truth.
-
 ## Limitations
 
 - Finnhub data availability, metric definitions, historical candles, and rate
   limits depend on the account plan. Unsupported data is reported as unavailable.
-- The initial TTL cache and request limiter are process-local. Multi-instance
-  deployment should replace them with Redis-backed implementations.
+- The cache and request limiter reset when the desktop process exits.
 - The stock universe is filtered from provider metadata; exchanges can contain
   duplicate share classes and provider classifications can change.
 - Sector allocation is partial when Finnhub company profiles lack industry data.

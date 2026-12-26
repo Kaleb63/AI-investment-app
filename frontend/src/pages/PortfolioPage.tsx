@@ -20,7 +20,7 @@ import { Badge, ErrorState, Loading, PageHeader, Panel } from '../components/com
  * snapshots separate from the server's demo and connected portfolio analysis.
  */
 export default function PortfolioPage() {
-  const { demo, user, portfolioSource, setPrivatePortfolio } = useSession();
+  const { demo, user, portfolioSource, setPrivatePortfolio, desktopGuest } = useSession();
   const holdingsOnly = useLocation().pathname === '/holdings';
   const { result, portfolio, partial } = usePortfolioQuery();
   const insights = useMutation({ mutationFn: () => api.portfolio(demo, true) });
@@ -180,7 +180,9 @@ export default function PortfolioPage() {
                 actions={<Sparkles size={18} className="accent" />}
                 className="mt-6"
               >
-                {partial ? (
+                {desktopGuest ? (
+                  <p className="notice">Reopen Aether Desktop to generate portfolio insights.</p>
+                ) : partial ? (
                   <p className="notice">
                     Portfolio insights need all connections and position values. Refresh your
                     holdings after checking the missing data.

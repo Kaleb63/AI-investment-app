@@ -14,6 +14,7 @@ import { ConnectPortfolio } from '../components/common/ConnectPortfolio';
 export default function SettingsPage() {
   const {
     demo,
+    desktopGuest,
     setDemo,
     user,
     closeProfile,
@@ -67,19 +68,25 @@ export default function SettingsPage() {
                   Demo data is simulated and labeled throughout the workspace.
                 </p>
               </div>
-              <button className="button secondary" onClick={() => setDemo(!demo)}>
-                {demo ? 'Use live research' : 'Use demo'}
-              </button>
+              {!desktopGuest && (
+                <button className="button secondary" onClick={() => setDemo(!demo)}>
+                  {demo ? 'Use live research' : 'Use demo'}
+                </button>
+              )}
             </div>
           </div>
         </Panel>
         <Panel title="Workspace">
           <div className="pad">
-            <strong>{user ? 'Windows profile' : 'Browser workspace'}</strong>
+            <strong>
+              {user ? 'Windows profile' : desktopGuest ? 'Profile closed' : 'Browser workspace'}
+            </strong>
             <p className="muted small mb-4">
               {user
                 ? 'Close your profile to return to the demo. Your saved data stays on this computer.'
-                : 'Double-click Aether Desktop.cmd to open your personal portfolio and library with your Windows profile.'}
+                : desktopGuest
+                  ? 'Close this window and reopen Aether Desktop to access your saved portfolio and research.'
+                  : 'Double-click Aether Desktop.cmd to open your personal portfolio and library with your Windows profile.'}
             </p>
             {user && (
               <button className="button secondary" onClick={closeProfile}>

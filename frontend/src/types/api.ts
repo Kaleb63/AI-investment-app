@@ -49,6 +49,12 @@ export interface Quote {
   };
 }
 
+/** ISO calendar date and daily close, ordered oldest to newest. */
+export interface PricePoint {
+  date: string;
+  close: number;
+}
+
 /** Returns and volatility are percentages. Moving averages use price units. */
 export interface Historical {
   ticker: string;
@@ -56,6 +62,7 @@ export interface Historical {
   end_date: string;
   observations: number;
   latest_close: number;
+  prices?: PricePoint[];
   returns: Record<string, Nullable>;
   annualized_volatility: Nullable;
   moving_averages: Record<string, Nullable>;

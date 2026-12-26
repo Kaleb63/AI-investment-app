@@ -7,6 +7,7 @@ const Dashboard = lazy(() => import('./pages/DashboardPage'));
 const StockAnalysis = lazy(() => import('./pages/StockAnalysisPage'));
 const Screener = lazy(() => import('./pages/ScreenerPage'));
 const AISearch = lazy(() => import('./pages/AISearchPage'));
+const Research = lazy(() => import('./pages/ResearchPage'));
 const Portfolio = lazy(() => import('./pages/PortfolioPage'));
 const Watchlist = lazy(() =>
   import('./pages/LibraryPages').then((module) => ({ default: module.WatchlistPage })),
@@ -32,6 +33,7 @@ export default function App() {
           <Route path="stocks/:ticker" element={<StockAnalysis key={`${demo}-${user?.id}`} />} />
           <Route path="screener" element={<Screener key={`${demo}-${user?.id}`} />} />
           <Route path="ai-search" element={<AISearch key={`${demo}-${user?.id}`} />} />
+          <Route path="research" element={<Research key={`${demo}-${user?.id}`} />} />
           <Route path="portfolio" element={<Portfolio key={`${demo}-${user?.id}`} />} />
           <Route path="holdings" element={<Portfolio key={`${demo}-${user?.id}`} />} />
           <Route path="watchlist" element={<Watchlist key={`${demo}-${user?.id}`} />} />

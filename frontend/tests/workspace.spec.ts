@@ -158,9 +158,9 @@ async function setup(page: Page) {
   return failures;
 }
 async function nav(page: Page, name: string) {
-  const mobile = page.getByRole('button', { name: 'Open navigation' });
-  if (await mobile.isVisible()) {
-    await mobile.click();
+  const compact = page.getByRole('button', { name: 'Open navigation' });
+  if (await compact.isVisible()) {
+    await compact.click();
     await page.getByRole('dialog').getByRole('link', { name, exact: true }).click();
   } else await page.locator('aside').getByRole('link', { name, exact: true }).click();
 }
@@ -186,6 +186,7 @@ test('dashboard, simulated holdings, stock research and responsive layout', asyn
   await page.goto('/');
   await expect(page.getByText('$8,000.00', { exact: true })).toBeVisible();
   await expect(page.getByText(/Offline demo snapshot/)).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Aether startup' })).toBeHidden();
   await expect(page.getByText('Not analyzed', { exact: true })).toHaveCount(2);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -321,7 +322,7 @@ test('an expired desktop session returns to demo without a password prompt', asy
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(failures).toEqual([]);
 });
-test('direct routes and mobile drawer keyboard dismissal', async ({ page }, info) => {
+test('direct routes and compact drawer keyboard dismissal', async ({ page }, info) => {
   await setup(page);
   await page.goto('/not-a-real-page');
   await expect(
@@ -329,7 +330,7 @@ test('direct routes and mobile drawer keyboard dismissal', async ({ page }, info
   ).toBeVisible();
   await page.getByRole('link', { name: 'Back to dashboard' }).click();
   await expect(page.getByText('$8,000.00', { exact: true })).toBeVisible();
-  if (info.project.name === 'mobile') {
+  if (info.project.name === 'compact') {
     await page.getByRole('button', { name: 'Open navigation' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');

@@ -1,14 +1,16 @@
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookmarkPlus, Clock3, Sparkles } from 'lucide-react';
+import { BookmarkPlus, ChartLine, Clock3, Sparkles } from 'lucide-react';
 import { api } from '../api/services';
 import { useSession } from '../context/Session';
 import { demoPortfolio, getDemoAnalysis } from '../data/demo';
+import { demoPrices } from '../data/demoPrices';
 import { currency, date, label, number, percent, tickerPattern } from '../utils/format';
 import { Badge, Empty, ErrorState, Loading, PageHeader, Panel } from '../components/common/UI';
 import { StockSearch } from '../components/common/StockSearch';
 import { MetricsGrid, ScorePanel } from '../components/common/ScoreViews';
+import { StockPriceChart } from '../components/common/StockPriceChart';
 
 /**
  * Load a valid ticker from the demo snapshot or fetch live analysis and a quote
@@ -51,6 +53,7 @@ export default function StockAnalysisPage() {
     watch.reset();
   }, [ticker]);
   const sample = demoPortfolio.holdings.find((item) => item.ticker === ticker);
+  const prices = history.data?.prices ?? [];
   if (!ticker)
     return (
       <>
@@ -137,7 +140,22 @@ export default function StockAnalysisPage() {
                       : 'Latest available quote'}
               </span>
               {demo && <Badge>Simulated data</Badge>}
+              {!demo && !history.isFetching && !history.isError && !history.data && (
+                <button className="button secondary" onClick={() => history.refetch()}>
+                  <ChartLine size={16} />
+                  Load historical statistics &amp; chart
+                </button>
+              )}
             </div>
+            {demo ? (
+              <StockPriceChart key={ticker} ticker={ticker} prices={demoPrices(ticker)} demo />
+            ) : history.isFetching ? (
+              <Loading text="Retrieving price history…" />
+            ) : history.isError ? (
+              <ErrorState error={history.error} retry={() => history.refetch()} />
+            ) : history.data ? (
+              <StockPriceChart key={ticker} ticker={ticker} prices={prices} demo={false} />
+            ) : null}
             <ScorePanel analysis={analysis.data} />
             <Panel
               title="Financial metrics"
@@ -214,54 +232,39 @@ export default function StockAnalysisPage() {
                 )}
               </Panel>
             </div>
-            <Panel
-              title="Historical perspective"
-              subtitle="Returns, volatility, and moving averages are separate from the fundamental score."
-              className="mt-6"
-              actions={<Clock3 size={18} className="muted" />}
-            >
-              {demo ? (
-                <p className="pad muted">
-                  The demo contains no historical price data. Switch to live research to load
-                  historical statistics.
-                </p>
-              ) : history.isFetching ? (
-                <Loading text="Retrieving historical statistics…" />
-              ) : history.isError ? (
-                <ErrorState error={history.error} retry={() => history.refetch()} />
-              ) : history.data ? (
-                <>
-                  <div className="metrics-grid">
-                    {Object.entries(history.data.returns).map(([key, value]) => (
-                      <div className="metric" key={key}>
-                        <span>{label(key)} return</span>
-                        <strong>{percent(value)}</strong>
-                      </div>
-                    ))}
-                    <div className="metric">
-                      <span>Annualized volatility</span>
-                      <strong>{percent(history.data.annualized_volatility)}</strong>
+            {!demo && history.data && (
+              <Panel
+                title="Historical perspective"
+                subtitle="Returns, volatility, and moving averages are separate from the fundamental score."
+                className="mt-6"
+                actions={<Clock3 size={18} className="muted" />}
+              >
+                <div className="metrics-grid">
+                  {Object.entries(history.data.returns).map(([key, value]) => (
+                    <div className="metric" key={key}>
+                      <span>{label(key)} return</span>
+                      <strong>{percent(value)}</strong>
                     </div>
-                    {Object.entries(history.data.moving_averages).map(([key, value]) => (
-                      <div className="metric" key={key}>
-                        <span>{label(key)}</span>
-                        <strong>{currency(value)}</strong>
-                      </div>
-                    ))}
+                  ))}
+                  <div className="metric">
+                    <span>Annualized volatility</span>
+                    <strong>{percent(history.data.annualized_volatility)}</strong>
                   </div>
-                  <p className="data-note pad">
-                    {date(history.data.start_date)} – {date(history.data.end_date)} ·{' '}
-                    {number(history.data.observations, 0)} observations
-                  </p>
-                </>
-              ) : (
-                <div className="pad">
-                  <button className="button secondary" onClick={() => history.refetch()}>
-                    Load historical statistics
-                  </button>
+                  {Object.entries(history.data.moving_averages).map(([key, value]) => (
+                    <div className="metric" key={key}>
+                      <span>{label(key)}</span>
+                      <strong>{currency(value)}</strong>
+                    </div>
+                  ))}
                 </div>
-              )}
-            </Panel>
+                <p className="data-note pad">
+                  {prices.length ? 'Full series' : 'Requested range'} ·{' '}
+                  {date(`${prices[0]?.date ?? history.data.start_date}T00:00:00`)} –{' '}
+                  {date(`${prices.at(-1)?.date ?? history.data.end_date}T00:00:00`)} ·{' '}
+                  {number(history.data.observations, 0)} observations
+                </p>
+              </Panel>
+            )}
           </>
         )
       )}

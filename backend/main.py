@@ -1,13 +1,13 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from backend.config import settings
 from backend.database import init_database
-from backend.dependencies import oauth2_scheme
+from backend.dependencies import oauth2_scheme, require_native_session
 from backend.errors import register_error_handlers
 from backend.logging_config import configure_logging
 from backend.middleware import RateLimitMiddleware, SecurityHeadersMiddleware
@@ -64,17 +64,15 @@ def create_app() -> FastAPI:
 
     application.include_router(health.router)
     application.include_router(auth.router)
-    application.include_router(stocks.router)
-    application.include_router(screener.router)
-    application.include_router(auto_investing.router)
-    application.include_router(plaid.router)
-    application.include_router(watchlist.router)
-    application.include_router(demo.router)
+    for module in (stocks, screener, auto_investing, plaid, watchlist, demo):
+        application.include_router(module.router, dependencies=[Depends(require_native_session)])
     application.state.desktop = desktop_available()
     if application.state.desktop:
         from backend.routes import personal
+        from backend.routes.desktop_ui import mount_desktop_ui
 
         application.include_router(personal.router)
+        mount_desktop_ui(application)
         # Swagger accepts a launcher-issued bearer token, with no password exchange.
         schemes = application.openapi()["components"]["securitySchemes"]
         schemes[oauth2_scheme.scheme_name] = {

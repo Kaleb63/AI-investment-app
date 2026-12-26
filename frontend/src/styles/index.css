@@ -1642,7 +1642,7 @@ textarea {
   margin: 22px 0;
   color: #829fb8;
 }
-.mobile-menu {
+.compact-menu {
   display: none;
 }
 .nav-dialog {
@@ -1849,7 +1849,7 @@ textarea {
   .main-shell {
     margin-left: 0;
   }
-  .mobile-menu {
+  .compact-menu {
     display: inline-flex;
   }
   .topbar {

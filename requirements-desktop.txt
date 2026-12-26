@@ -1,0 +1,2 @@
+# Windows desktop shell only. The API and CI do not need GUI dependencies.
+pywebview==6.2.1

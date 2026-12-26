@@ -4,13 +4,14 @@ import ctypes
 import hashlib
 import json
 import os
+import re
 import secrets
+import sys
 import tempfile
 import time
 import uuid
 from pathlib import Path
 
-from backend.config import PROJECT_ROOT, settings
 from backend.errors import AppError
 
 
@@ -36,6 +37,8 @@ def _windows_data(data: bytes, *, protect: bool) -> bytes:
 
 def desktop_available() -> bool:
     """A deployed API or nonlocal database must never offer desktop sign-in."""
+    from backend.config import settings
+
     return (
         os.name == "nt"
         and settings.environment == "development"
@@ -53,6 +56,15 @@ class WindowsProfile:
         self.directory = directory
         self.identity = directory / "profile.dat"
         self.holdings = directory / "holdings.dat"
+        self.preferences = directory / "settings.dat"
+
+    def load_settings(self) -> dict[str, str]:
+        if not self.preferences.exists():
+            return {}
+        return self._read(self.preferences)
+
+    def save_settings(self, values: dict[str, str]) -> None:
+        self._save(self.preferences, values)
 
     def _save(self, path: Path, payload: dict) -> None:
         """Encrypt before writing. Preserve the previous snapshot if replacement fails."""
@@ -83,14 +95,18 @@ class WindowsProfile:
     def user_id(self) -> str:
         return str(uuid.UUID(self._read(self.identity)["profile_id"]))
 
-    def launch(self) -> str:
-        """Create the Windows identity once and issue a 90-second one-use desktop code."""
+    def ensure_identity(self) -> str:
+        """Validate the existing account before opening personal storage."""
         self.directory.mkdir(parents=True, exist_ok=True)
         if not self.identity.exists():
-            if self.holdings.exists():
-                raise RuntimeError("Saved holdings have no matching Windows profile.")
+            if self.holdings.exists() or (self.directory / "storage-v1").exists():
+                raise RuntimeError("Saved data has no matching Windows profile.")
             self._save(self.identity, {"profile_id": str(uuid.uuid4())})
-        user_id = self.user_id()
+        return self.user_id()
+
+    def launch(self) -> str:
+        """Create the Windows identity once and issue a 90-second one-use desktop code."""
+        user_id = self.ensure_identity()
         # Replace an unused launch when the owner opens Aether again.
         code = secrets.token_urlsafe(32)
         self._save(self.directory / "launch.dat", {
@@ -127,11 +143,26 @@ class WindowsProfile:
         self._save(self.holdings, {"owner": user_id, "snapshot": snapshot})
 
 
+def profile_directory(project: Path) -> Path:
+    """Never use a one-file executable's temporary extraction path as its identity."""
+    root = Path(os.environ["LOCALAPPDATA"]) / "Aether"
+    if not getattr(sys, "frozen", False):
+        return root / _fingerprint(str(project).casefold())[:16]
+    desktop = root / "Desktop"
+    hint = project / "profile-id.txt"
+    if not desktop.exists() and hint.is_file():
+        source_id = hint.read_text(encoding="utf-8-sig").strip()
+        if re.fullmatch("[0-9a-f]{16}", source_id):
+            source = root / source_id
+            if source.is_dir():
+                return source
+    return desktop
+
+
 def windows_profile() -> WindowsProfile:
     """Use per-user storage outside the source tree, separated by project location."""
+    from backend.config import PROJECT_ROOT
+
     if not desktop_available():
         raise AppError("desktop_unavailable", "Windows personal mode is unavailable.", 403)
-    directory = Path(os.environ["LOCALAPPDATA"]) / "Aether" / _fingerprint(
-        str(PROJECT_ROOT).casefold()
-    )[:16]
-    return WindowsProfile(directory)
+    return WindowsProfile(profile_directory(PROJECT_ROOT))

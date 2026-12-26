@@ -2,13 +2,14 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { useQueryClient } from '@tanstack/react-query';
 import { setAccessToken } from '../api/client';
 import type { Analysis, User } from '../types/api';
-import { endWindowsSession, startWindowsSession } from './windowsSession';
+import { endWindowsSession, startWindowsSession, watchNativeExpiry } from './windowsSession';
 
-// Consume the URL once, before BrowserRouter or StrictMode's repeated setup.
+// Open the session once, before BrowserRouter or StrictMode's repeated setup.
 let windowsStartup = startWindowsSession();
 
 type PrivatePortfolio = 'snapshot' | 'connected';
 interface Session {
+  desktopGuest: boolean;
   demo: boolean;
   profileUnavailable: boolean;
   setDemo: (value: boolean) => void;
@@ -33,28 +34,39 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     windowsStartup ? 'opening' : null,
   );
   const user = typeof profile === 'string' ? null : profile;
+  const desktopGuest = import.meta.env.MODE === 'desktop' && !user;
   // Remain local unless the launcher confirms a saved production connection.
   const [privatePortfolio, setPrivatePortfolio] = useState<PrivatePortfolio>('snapshot');
   const [recent, setRecent] = useState<Analysis[]>([]);
   useEffect(() => {
     if (!windowsStartup) return;
     let mounted = true;
-    void windowsStartup.then((opened) => {
-      if (!mounted) return;
-      windowsStartup = null;
-      if (opened) {
-        if (opened.plaid_environment === 'production' && opened.plaid_connected === true)
-          setPrivatePortfolio('connected');
-        updateDemo(false);
-      }
-      setProfile(opened ?? 'failed');
-    });
+    void windowsStartup
+      .then((opened) => {
+        if (!mounted) return;
+        windowsStartup = null;
+        if (opened) {
+          if (opened.plaid_environment === 'production' && opened.plaid_connected === true)
+            setPrivatePortfolio('connected');
+          updateDemo(false);
+        }
+        setProfile(opened ?? (import.meta.env.MODE === 'desktop' ? null : 'failed'));
+      })
+      .catch(() => {
+        if (!mounted) return;
+        windowsStartup = null;
+        setProfile('failed');
+      });
     return () => {
       mounted = false;
     };
   }, []);
   /** Switching modes clears cached queries and recent analyses but keeps the profile open. */
   function setDemo(value: boolean) {
+    if (!value && desktopGuest) {
+      setProfile('failed');
+      return;
+    }
     queryClient.cancelQueries();
     queryClient.clear();
     setRecent([]);
@@ -83,7 +95,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setProfile('failed');
     };
     window.addEventListener('session-expired', handler);
-    return () => window.removeEventListener('session-expired', handler);
+    const stopWatching = watchNativeExpiry(handler);
+    return () => {
+      stopWatching?.();
+      window.removeEventListener('session-expired', handler);
+    };
   }, [queryClient, user]);
   /** Keep the latest analysis for each of the 12 most recent tickers, newest first. */
   function remember(value: Analysis) {
@@ -101,6 +117,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider
       value={{
+        desktopGuest,
         demo,
         setDemo,
         user,

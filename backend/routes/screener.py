@@ -2,13 +2,21 @@ import asyncio
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
 from backend.dependencies import get_current_user, get_optional_user
 from backend.errors import AppError
-from backend.models import ResearchScan, SavedScreen, ScanHistory, User
+from backend.models import (
+    ResearchObservation,
+    ResearchOutcome,
+    ResearchScan,
+    SavedScreen,
+    ScanHistory,
+    User,
+)
+from backend.schemas.research_performance import Decision, ResearchPerformance
 from backend.schemas.screen import (
     AIScreenRequest,
     AIScreenResponse,
@@ -20,7 +28,8 @@ from backend.schemas.screen import (
     ScreenResponse,
 )
 from backend.services.ai_service import ai_service
-from backend.services.research_outcomes import evaluate_scan, get_outcomes
+from backend.services.research_outcomes import VERSION, evaluate_scan, get_outcomes
+from backend.services.research_performance import summarize
 from backend.services.scan_history_service import load_snapshot, save_scan, scan_time
 from backend.services.screening_service import screening_service
 from backend.services.stock_universe_service import stock_universe_service
@@ -231,3 +240,48 @@ async def refresh_scan_outcomes(
 ):
     """Evaluate due observations without rescoring the original screen."""
     return await evaluate_scan(db, user, scan_id, timeout=45)
+
+
+@router.get("/research/performance", response_model=ResearchPerformance)
+def research_performance(
+    decision: Decision | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Compare saved decisions with SPY over 21 sessions without refreshing prices.
+
+    Omit decision to include both matches and rejections. The total, insufficient_data
+    and errors counts always cover all observations in the authenticated profile.
+    """
+    observation, outcome = ResearchObservation, ResearchOutcome
+    query = (
+        select(
+            ResearchScan.model_version,
+            ResearchScan.weights,
+            observation.status.label("decision"),
+            observation.score["overall_score"].label("overall_score"),
+            outcome.status,
+            outcome.entry_date,
+            outcome.exit_date,
+            outcome.stock_return,
+            outcome.benchmark_return,
+            outcome.excess_return,
+        )
+        .select_from(ScanHistory)
+        .join(ResearchScan)
+        .join(observation)
+        # Keep observations pending when no compatible evaluation exists.
+        .outerjoin(
+            outcome,
+            and_(
+                outcome.scan_id == observation.scan_id,
+                outcome.ticker == observation.ticker,
+                outcome.evaluation_version == VERSION,
+                outcome.benchmark == "SPY",
+                outcome.horizon_sessions == 21,
+            ),
+        )
+        .where(ScanHistory.user_id == user.id)
+        .execution_options(yield_per=1000)
+    )
+    return summarize(db.execute(query).mappings(), decision=decision)

@@ -36,3 +36,13 @@ def get_current_user(user: User | None = Depends(get_optional_user)) -> User:
     if user is None:
         raise AppError("authentication_required", "Authentication is required", 401)
     return user
+
+
+def require_native_session(
+    request: Request,
+    token: str | None = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> None:
+    """Only the native launcher restricts otherwise public provider-backed endpoints."""
+    if getattr(request.app.state, "native", None) is not None:
+        get_current_user(get_optional_user(request, token, db))

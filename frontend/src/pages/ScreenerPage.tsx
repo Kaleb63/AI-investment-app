@@ -15,7 +15,7 @@ import type { Criteria } from '../types/api';
  * and omit unset ones. Loading criteria waits for the user to run the screen.
  */
 export default function ScreenerPage() {
-  const { demo, setDemo, user } = useSession();
+  const { demo, setDemo, user, desktopGuest } = useSession();
   const location = useLocation();
   const queryClient = useQueryClient();
   const savedCriteria = (location.state as { criteria?: Criteria } | null)?.criteria;
@@ -83,9 +83,11 @@ export default function ScreenerPage() {
       {demo && (
         <div className="notice flex-notice">
           <span>The demo runs a stored screen of AAPL and MSFT using the criteria below.</span>
-          <button className="text-button" onClick={() => setDemo(false)}>
-            Customize in live research
-          </button>
+          {!desktopGuest && (
+            <button className="text-button" onClick={() => setDemo(false)}>
+              Customize in live research
+            </button>
+          )}
         </div>
       )}
       <form onSubmit={submit}>

@@ -13,3 +13,6 @@ htmlcov/
 investment_app.db
 *.sqlite3
 benchmark-results*.json
+
+# Local Windows release artifacts
+/release/

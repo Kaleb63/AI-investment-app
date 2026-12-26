@@ -1,6 +1,6 @@
 import math
 import statistics
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from backend.errors import ProviderError
@@ -17,6 +17,34 @@ def _period_return(closes: list[float], trading_days: int) -> float | None:
     return round((closes[-1] / closes[-trading_days - 1] - 1) * 100, 2)
 
 
+def _price_series(data: dict[str, Any]) -> tuple[list[float], list[dict]]:
+    """Pair daily closes with UTC dates before sorting. Never invent missing dates."""
+    try:
+        values = data["c"]
+        if not isinstance(values, list) or any(
+            type(c) not in (int, float) or not math.isfinite(c) or c <= 0 for c in values
+        ):
+            raise ValueError
+        closes = [float(c) for c in values]
+        timestamps = data.get("t")
+        if timestamps is None:
+            # Some snapshots only contain a chronological series of closes.
+            return closes, []
+        if not isinstance(timestamps, list) or any(type(t) is not int for t in timestamps):
+            raise ValueError
+        days = [datetime.fromtimestamp(t, UTC).date() for t in timestamps]
+        if len(set(days)) != len(days):
+            raise ValueError
+        pairs = sorted(zip(days, closes, strict=True))
+        return [close for _, close in pairs], [
+            {"date": day, "close": close} for day, close in pairs
+        ]
+    except (ValueError, OSError, OverflowError):
+        raise ProviderError(
+            "invalid_historical_data", "The provider returned invalid daily prices.", 502
+        ) from None
+
+
 class HistoricalService:
     def __init__(self, market_data: FinnhubService) -> None:
         self.market_data = market_data
@@ -30,13 +58,13 @@ class HistoricalService:
         end_date = date.today()
         start_date = end_date - timedelta(days=370)
         data = await self.market_data.get_candles(ticker, start_date, end_date)
-        if data.get("s") != "ok" or not data.get("c"):
+        if not isinstance(data, dict) or data.get("s") != "ok" or not data.get("c"):
             raise ProviderError(
                 "historical_data_unavailable",
                 f"Historical price data is unavailable for {ticker}",
                 404,
             )
-        closes = [float(value) for value in data["c"]]
+        closes, prices = _price_series(data)
         daily_returns = [
             closes[index] / closes[index - 1] - 1
             for index in range(1, len(closes))
@@ -53,6 +81,7 @@ class HistoricalService:
             "end_date": end_date,
             "observations": len(closes),
             "latest_close": closes[-1],
+            "prices": prices,
             "returns": {
                 "one_month": _period_return(closes, 21),
                 "three_month": _period_return(closes, 63),
